@@ -2190,8 +2190,22 @@ mark.hit.hit-on { background: #ff8a3d; box-shadow: 0 0 0 2px #ff8a3d; }
     /* dvh rather than vh: a URL bar that slides away on scroll must not leave
        the bottom of the list stranded underneath it. */
     height: 100dvh;
+    /* Fixed, and not in the flow of <body>. html and body are 100% tall, which
+       on iOS is the height with Safari's toolbars showing, while 100dvh grows
+       when they collapse. The difference made <body> overflow, and <body> is
+       overflow: hidden, so no finger could scroll it, but scrollIntoView() and
+       focus() could, and did. The list's cursor scrolling its row into view
+       was enough. Every page then sat that much higher than the screen until
+       a reload, with the reader's Back bar above the top edge and the action
+       bar under it still in sight. Taken out of the flow, the app gives
+       <body> nothing to overflow with, so there is nothing to scroll. */
+    position: fixed; top: 0; left: 0; right: 0;
     /* Landscape on a notched phone — the page is edge-to-edge because of
-       viewport-fit=cover in the <head>. */
+       viewport-fit=cover in the <head>. The top inset is for the same reason:
+       where the page runs under the status bar (a web app on the home screen,
+       for one), a bar at the very top would be under the clock. It is 0
+       wherever the browser keeps the page below the status bar itself. */
+    padding-top: env(safe-area-inset-top);
     padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
   }
   .sidebar, .list-pane, .reading-pane { grid-area: 1 / 1; min-width: 0; border-right: none; }

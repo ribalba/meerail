@@ -251,7 +251,9 @@ App.mobile = (function () {
   // Each entry is a bar, where its top left corner sits unzoomed, and whether
   // that is measured on the page or on the window. Worked out from the layout
   // and not measured off the bar, because a measurement would include the
-  // transform this is about to replace.
+  // transform this is about to replace. All three are measured on the window
+  // now. The viewer is position: fixed, and so is .app below the breakpoint
+  // (see mail.css), which makes it the offsetParent of the reading pane.
   const VV = window.visualViewport;
 
   function pinned() {
@@ -259,11 +261,9 @@ App.mobile = (function () {
     const nav = $("#mobile-nav");
     const vbar = $("#att-viewer-bar");
     return [
-      [nav, pane.offsetLeft, pane.offsetTop, false],
+      [nav, pane.offsetLeft, pane.offsetTop, true],
       // The action bar sticks directly under the nav. See mail.css.
-      [$("#reader-bar"), pane.offsetLeft, pane.offsetTop + nav.offsetHeight, false],
-      // The viewer is position: fixed, so its bar is placed against the
-      // window and stays there if the page behind it should ever scroll.
+      [$("#reader-bar"), pane.offsetLeft, pane.offsetTop + nav.offsetHeight, true],
       [vbar, vbar.offsetLeft, vbar.offsetTop, true],
     ];
   }
@@ -292,6 +292,33 @@ App.mobile = (function () {
       bar.style.transform =
         `translate(${left + x / s - x}px, ${top + y / s - y}px) scale(${1 / s})`;
     }
+  }
+
+  // --- A page scrolled out from under the app -----------------------------
+  // The page itself is never meant to scroll down here. Every pane scrolls
+  // inside itself, and html and body are overflow: hidden. But hidden only
+  // stops a finger. scrollIntoView() and focus() still scroll a hidden box,
+  // and iOS scrolls the page to keep a field above the keyboard. Whatever the
+  // page was scrolled by stayed scrolled, because there is nothing to drag it
+  // back with, and every bar at the top of a page sat that far above the
+  // screen. mail.css takes away what made <body> scrollable on iOS. This puts
+  // it back to the top if anything scrolls it all the same.
+  //
+  // Not while a field has the focus, because then the keyboard is up and the
+  // scroll is iOS keeping the caret in sight. The focus leaving is when that
+  // ends, a moment later, once the keyboard is down. Not while zoomed either,
+  // where moving the page would yank the part being read out from under the
+  // finger. Both are looked at again when the zoom and the focus change.
+  function typing() {
+    const el = document.activeElement;
+    return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  }
+
+  function unscroll() {
+    if (!MQ.matches || (VV && VV.scale > 1.01) || typing()) return;
+    const root = document.scrollingElement || document.documentElement;
+    if (root.scrollTop || root.scrollLeft) root.scrollTo(0, 0);
+    if (document.body.scrollTop || document.body.scrollLeft) document.body.scrollTo(0, 0);
   }
 
   function init() {
@@ -345,11 +372,21 @@ App.mobile = (function () {
     });
 
     // `resize` is the zoom changing and `scroll` is the zoomed page being
-    // dragged about. Both move the corner the bars are pinned to.
+    // dragged about. Both move the corner the bars are pinned to. A resize is
+    // also the keyboard going away, which is when a page iOS scrolled for it
+    // can go back.
     if (VV) {
-      VV.addEventListener("resize", queuePin);
+      VV.addEventListener("resize", () => { unscroll(); queuePin(); });
       VV.addEventListener("scroll", queuePin);
     }
+
+    // The page and <body> scrolling, see unscroll(). Captured, because a
+    // scroll does not bubble and <body> is a scroller of its own. The panes
+    // scroll through here too, a lot, so they are let go at the first test.
+    document.addEventListener("scroll", (e) => {
+      if (e.target === document || e.target === document.body) unscroll();
+    }, { capture: true, passive: true });
+    document.addEventListener("focusout", () => setTimeout(unscroll, 400));
 
     paint();
   }

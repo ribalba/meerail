@@ -416,6 +416,10 @@ these rules exists because something went wrong without it. The README section
     visual viewport, and a new bar of that kind has to be added to its list.
   - The attachment viewer shows a PDF as pictures of its pages
     (`app/pdfpages.py`) and frames everything else.
+  - The page itself never scrolls. `.app` is `position: fixed` there, because
+    on iOS `100dvh` can be taller than `<body>`, and a `scrollIntoView()` then
+    scrolled the hidden `<body>` and left every top bar above the screen.
+    `app.mobile.js` also resets any page scroll that happens anyway.
 - **No safety net.** There are no JS tests and no linter, and a syntax error in
   any module takes down the whole app.
 - **Static files are baked into the server image.** Only
