@@ -114,6 +114,9 @@ App.ai = (function () {
       ? "Describe what you are looking for and have it written as a query"
       : "Have a search written for you — needs a language model (not set up yet)";
     if (was !== cfg.enabled && App.reader) App.reader.redraw();
+    if (was !== cfg.enabled && App.shell && App.shell.paintPaneAction) App.shell.paintPaneAction();
+    // A list kept in the AI order was drawn by date while this was unknown.
+    if (was !== cfg.enabled && App.sort) App.sort.aiChanged();
     return cfg;
   }
 
@@ -500,6 +503,9 @@ App.ai = (function () {
       setStatus("#ai-status", e.message || "Could not remove", true);
     }
   }
+
+  // Sort with AI (feature 5) lives in app.sort.js, beside the other orders
+  // of the list it is one of. It only needs `enabled` from here.
 
   return { init, enabled, refreshConfig, onSettingsOpen,
            openOff, closeOff, offOpen,

@@ -96,6 +96,7 @@ Any plain IMAP/SMTP account (Gmail, Fastmail, Dovecot) works the same way.
 | `app/mail/render.py` | nh3 HTML sanitizing, remote-content blocking, `cid:` rewriting. |
 | `app/searchquery.py` | Search syntax parser. |
 | `app/llm.py`, `aiprompts.py`, `threadtext.py` | AI providers, prompts, and conversation flattening. |
+| `app/triage.py` | Sort with AI. A short sketch of each conversation in a list for the model to rank, and the order made from its scores. The last order per list is kept in `settings` (`ai_sort:<list key>`) and drawn by `app.sort.js`, which also owns the order dropdown (`/api/messages?sort=`). |
 | `app/meercal.py` | The meercal client for "Add to meercal": calendar list, preview and import of an `.ics` attachment, all through the `nethost` guard. meercal does the iCalendar parsing. |
 | `app/grammar.py` | Grammar and spelling checks: the settings row, UTF-16 segment offsets, the LanguageTool client, and the privacy guard that refuses a public `grammar.url`. |
 | `app/pdfpages.py` | A PDF attachment as one picture per page, drawn with PyMuPDF when the phone's attachment viewer asks for it. A phone browser shows only the first page of a framed PDF, or none. Nothing is stored. The file is the sender's, so the module holds the guards: one lock around every PyMuPDF call (the library is not thread-safe and the server answers from a thread pool), and caps on file size, pages listed and pixels drawn. |

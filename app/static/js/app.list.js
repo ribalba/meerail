@@ -20,6 +20,93 @@ App.list = (function () {
   let anchorId = null;       // where the last plain tick landed, for shift-range
   let moreFn = null;         // caller's "fetch the next page" hook, or null at the end
   let emptyHtml = null;      // what this list says when it is empty, see render()
+  let showAcct = false;      // the caller's showAccount, kept for rerender()
+  let generation = 0;        // bumped by reset(), so a late answer can tell it is late
+
+  // --- Sort with AI ---
+  // The order a model gave this list, or null for the server's own order.
+  // App.sort hands it over (setRanking) before the list is drawn, and it comes
+  // from the order kept on the server for this list, so it survives a search,
+  // a folder switch and a reload. reset() drops it, and the next loadList puts
+  // it back if the list is still in that order.
+  //
+  // Looked up by row id first and by conversation second. The row id is the
+  // newest message, so a reply arriving changes it, and the conversation then
+  // keeps the place it was given. The id comes first because Flagged lists
+  // messages, and two flagged mails of one conversation are two rows with two
+  // places.
+  //
+  // A row with no place is either older than the sort or newer than it. Newer
+  // means it arrived after the sort, and it goes on top. New mail is what
+  // nobody has looked at yet, and burying it under a ranking it was never part
+  // of would hide exactly that. Older rows (a page past what was sent, or one
+  // the model left out) stay under the ranked ones, newest first.
+  let ranking = null;        // Map key -> { pos, score, reason }, both keys of each row
+  let rankedUpTo = null;     // ms, the newest mail that was part of the sort
+
+  function rankKeys(r) {
+    return r.thread_id ? ["m:" + r.id, "t:" + r.thread_id] : ["m:" + r.id];
+  }
+  function rankOf(r) {
+    if (!ranking) return null;
+    for (const k of rankKeys(r)) if (ranking.has(k)) return ranking.get(k);
+    return null;
+  }
+  function stamp(r) { return r.date ? App.utcDate(r.date).getTime() : -Infinity; }
+
+  function arrange(data) {
+    if (!ranking) return data;
+    const fresh = [], ranked = [], rest = [];
+    for (const r of data) {
+      const hit = rankOf(r);
+      if (hit) ranked.push([hit.pos, r]);
+      else if (rankedUpTo !== null && stamp(r) > rankedUpTo) fresh.push(r);
+      else rest.push(r);
+    }
+    ranked.sort((a, b) => a[0] - b[0]);
+    fresh.sort(byDate);
+    rest.sort(byDate);
+    return fresh.concat(ranked.map((x) => x[1]), rest);
+  }
+
+  // Newest first with the id breaking a tie, as the server sends "newest".
+  function byDate(a, b) { return stamp(b) - stamp(a) || b.id - a.id; }
+
+  // `saved` is what POST/GET /api/ai/sort answer with: { order: [{ id,
+  // thread_id, score, reason }] best first, newest }. Built from the answer
+  // alone, so it can be set before the rows it orders have loaded. `redraw`
+  // draws the rows already on screen again in the new order.
+  function setRanking(saved, redraw = true) {
+    ranking = new Map();
+    (saved.order || []).forEach((o, pos) => {
+      const place = { pos, score: o.score, reason: o.reason || "" };
+      // The thread key goes to the first, best placed row of a conversation.
+      for (const k of rankKeys(o)) if (!ranking.has(k)) ranking.set(k, place);
+    });
+    rankedUpTo = saved.newest ? App.utcDate(saved.newest).getTime() : null;
+    if (redraw) {
+      rerender();
+      document.getElementById("message-list").scrollTop = 0;
+    }
+  }
+
+  function clearRanking(redraw = true) {
+    if (!ranking) return;
+    ranking = null;
+    rankedUpTo = null;
+    if (redraw) rerender();
+  }
+
+  // The rows on screen, drawn again in whatever order applies now. Only used
+  // in the AI order, or to leave it, so the rows go back to newest first.
+  function rerender() {
+    const data = rows.map((r) => r.data);
+    if (!ranking) data.sort(byDate);
+    const host = document.getElementById("message-list");
+    const top = host.scrollTop;
+    render(data, showAcct, tintOn, emptyHtml);
+    host.scrollTop = top;
+  }
 
   const NO_MESSAGES = `<div class="list-empty">No messages</div>`;
 
@@ -200,6 +287,14 @@ App.list = (function () {
     // window the agent keeps. Blank there reads as a broken row.
     const absent = r.content_status && r.content_status !== "full";
 
+    // Why the model put it where it is, under the snippet, for as long as the
+    // list is in its order. Ours rather than the sender's, so it is drawn as
+    // an aside like the "outside the sync window" line.
+    const hit = rankOf(r);
+    const why = hit && hit.reason
+      ? `<div class="msg-why" title="${App.esc(`Scored ${hit.score} of 100. ${hit.reason}`)}">` +
+        `${App.icon("robot", 11)}<span>${App.esc(hit.reason)}</span></div>` : "";
+
     el.innerHTML = `
       ${stripe}
       <div class="msg-gutter">${check}${dot}</div>
@@ -211,6 +306,7 @@ App.list = (function () {
         <div class="msg-subject">${App.esc(r.subject)}</div>
         <div class="msg-snippet${absent ? " is-absent" : ""}">${
           absent ? "Outside the sync window — headers only" : App.esc(r.snippet || "")}</div>
+        ${why}
         <div class="msg-meta">${badge}${remind}${where}${flag}${attach}</div>
       </div>`;
 
@@ -329,6 +425,9 @@ App.list = (function () {
     document.getElementById("message-list").appendChild(frag);
     renderMore();   // keep the footer last
     changed();
+    // In the AI order a page further down can hold rows that have a place
+    // higher up. Those are redrawn where they belong, scroll position kept.
+    if (ranking && data.some((r) => rankOf(r))) rerender();
   }
 
   // ageTint is the caller's call, not ours: age only means "still sitting in
@@ -343,6 +442,8 @@ App.list = (function () {
   function render(data, showAccount, ageTint = false, empty = null) {
     tintOn = !!ageTint;
     emptyHtml = empty;
+    showAcct = !!showAccount;
+    data = arrange(data);
     // Remember where the cursor sat so a refresh (or an archive that drops the
     // focused row) leaves it on the same spot rather than snapping to the top.
     const prevIdx = focusIndex();
@@ -415,12 +516,20 @@ App.list = (function () {
     selected.clear(); anchorId = null;
     moreFn = null;
     emptyHtml = null;
+    generation += 1;
+    ranking = null; rankedUpTo = null;
     changed();
   }
 
   return { render, append, setMore, reset, drop, move, moveAndOpen, openFocused, setFocus,
            setKeyFocus, ageDays, setAgeDays,
            selectAllLoaded, clearSelection, selection, markSeen,
+           setRanking, clearRanking, ranked: () => !!ranking,
+           generation: () => generation,
+           ids: () => rows.map((r) => r.id),
+           // What Sort with AI sends. Newest first whatever is on screen, so
+           // a second sort sends the same rows as the first.
+           idsByDate: () => rows.map((r) => r.data).sort(byDate).map((r) => r.id),
            count: () => rows.length, hasFocus: () => focusIndex() >= 0,
            // Which row the reading pane is showing, so a swipe that files it
            // away can take the pane with it.

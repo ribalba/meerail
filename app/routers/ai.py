@@ -1,4 +1,4 @@
-"""The four places meerail asks a language model something, and the settings
+"""The five places meerail asks a language model something, and the settings
 behind them.
 
   * ``POST /search`` turns "the invoice Ada sent me in a PDF" into the query to
@@ -13,8 +13,12 @@ behind them.
     and the mail is filed by the same press it always was.
   * ``POST /attachment`` explains one file — as the text Tika already pulled out
     of it, or, for a picture, by handing the image itself to the model.
+  * ``POST /sort`` ranks the conversations of the list on screen by what needs
+    the reader first. The order comes back to the browser and is shown there,
+    and it is kept per list so it can be shown again (``GET /sort``). No mail
+    is moved or flagged, so going back to date order is just a redraw.
 
-A shape runs through all four. Each is one call, started by one press, answering
+A shape runs through all five. Each is one call, started by one press, answering
 with text the person then decides what to do with; none of them acts on the
 mailbox. That is what keeps a wrong answer cheap.
 
@@ -30,18 +34,19 @@ auth, and deciding what may be sent.
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as DBSession
 
 from core.config import get_settings
 from core.database import get_db
-from core.models import Attachment, Setting
-from .. import aiprompts, llm, searchquery, threadtext
+from core.models import Attachment, Setting, utcnow
+from .. import aiprompts, llm, searchquery, threadtext, triage
 from ..deps import require_ui_auth
 from ..security import decrypt_secret, encrypt_secret
 from .messages import _readable
@@ -62,6 +67,10 @@ SEARCH_MAX_TOKENS = 1024
 THREAD_MAX_TOKENS = 8192
 REMIND_MAX_TOKENS = 1024
 ATTACHMENT_MAX_TOKENS = 4096
+# About twenty tokens per conversation in the answer, for up to
+# triage.MAX_ITEMS of them, with room to spare. A sort cut short still sorts what
+# it got (see aiprompts.parse_sort_reply), but it should not happen at the cap.
+SORT_MAX_TOKENS = 16384
 
 # How far ahead a suggested reminder may land. A model that answers with 2031 has
 # misread the thread — and a conversation parked for five years is one nobody
@@ -244,6 +253,9 @@ def delete_config(db: DBSession = Depends(get_db)) -> dict:
     for key in (PROVIDER_KEY, MODEL_KEY, BASE_KEY,
                 *(KEY_PREFIX + p for p in llm.PROVIDERS)):
         _put(db, key, "")
+    # The kept orders go too. They are a model's reading of the mail, and
+    # turning the model off is the reader saying they want none of that.
+    db.execute(delete(Setting).where(Setting.key.startswith(SORT_PREFIX)))
     db.commit()
     return {"enabled": False}
 
@@ -532,3 +544,98 @@ def explain_attachment(payload: AttachmentIn, db: DBSession = Depends(get_db)) -
         "source": "image" if images else "text",
         "cut": text.endswith("was cut here]"),
     }
+
+
+# --- Feature 5: what needs me first? ----------------------------------------
+
+
+# The last order a list was given is kept, one settings row per list, so that
+# a search, a folder switch, a reload or a second device shows it again without
+# asking the model again. The key names the list the way the browser does
+# (App.sort.listKey). "mb:12" is a folder, "scope:unified_inbox" a list that
+# spans accounts. A new sort of the same list replaces the row, so there is
+# never more than one per list.
+SORT_PREFIX = "ai_sort:"
+LIST_KEY = r"^(mb:\d{1,12}|scope:[a-z_]{1,32})$"
+
+
+class SortIn(BaseModel):
+    # The list rows on screen, newest first, as the browser has them. Ids
+    # rather than a folder, because what is on screen is what gets sorted, and
+    # the browser has already decided that (a paged list, All Inboxes, a filter).
+    message_ids: list[int] = Field(min_length=1, max_length=triage.MAX_ITEMS)
+    # Which list this is, to keep the answer under. Empty keeps nothing.
+    list_key: str = Field(default="", max_length=48, pattern=r"^$|" + LIST_KEY)
+
+
+def _iso(dt: datetime | None) -> str | None:
+    return dt.isoformat() if dt else None
+
+
+@router.get("/sort")
+def saved_sort(list_key: str = Query(max_length=48, pattern=LIST_KEY),
+               db: DBSession = Depends(get_db)) -> dict:
+    """The order this list was last given, or `saved: null` if it never was.
+
+    Read only by the browser, and only to draw rows it already has. A
+    conversation deleted since is not in any list, so its place and its reason
+    are never shown, the same as for any other row that is gone.
+    """
+    raw = _get(db, SORT_PREFIX + list_key)
+    if not raw:
+        return {"saved": None}
+    try:
+        saved = json.loads(raw)
+    except ValueError:
+        return {"saved": None}
+    return {"saved": saved if isinstance(saved, dict) else None}
+
+
+@router.post("/sort")
+def sort_list(payload: SortIn, db: DBSession = Depends(get_db)) -> dict:
+    """Rank the conversations in a list by what needs the reader first.
+
+    One press, one call. It is never run on its own, not on new mail and not
+    on a timer. Every run sends the whole list again, and the reader decides
+    when that is worth the tokens. The answer is an order for the browser to
+    draw, kept under `list_key` so it can be drawn again later. Mail is not
+    touched, so a wrong order costs a glance and is undone by picking another
+    one in the dropdown.
+    """
+    cfg = _ready(db)
+    # Deleted mail drops out here, through still_filed(), like on every other
+    # path that sends mail to a third party.
+    items = triage.collect(db, payload.message_ids)
+    if not items:
+        raise HTTPException(status_code=404,
+                            detail="None of these conversations are here any more")
+
+    now = utcnow()
+    try:
+        reply = llm.complete(
+            cfg, system=aiprompts.SORT_SYSTEM,
+            user=aiprompts.sort_user(triage.render(items, now),
+                                     now.strftime("%Y-%m-%d %H:%M UTC"), len(items)),
+            max_tokens=SORT_MAX_TOKENS)
+    except llm.LLMError as exc:
+        raise _fail(exc) from exc
+
+    scores = aiprompts.parse_sort_reply(reply.text, len(items))
+    if not scores:
+        raise HTTPException(
+            status_code=502,
+            detail="The model did not answer with an order. Try again, or a different model.")
+    order, skipped = triage.order(items, scores)
+    dates = [it.date for it in items if it.date]
+    out = {
+        "order": order, "skipped": skipped, "model": reply.model,
+        "truncated": reply.truncated, "at": _iso(now),
+        # The newest mail that was part of this sort. Anything newer that turns
+        # up in the list later arrived after it, and goes on top.
+        "newest": _iso(max(dates)) if dates else None,
+        "sent": len(items),
+    }
+    if payload.list_key:
+        _put(db, SORT_PREFIX + payload.list_key, json.dumps(out))
+        db.commit()
+    return out

@@ -244,6 +244,14 @@ services:
       # piece faster on the machine above (6 gave the same time for 1.5 times
       # the CPU, 8 were slower), so raise it only after measuring on yours.
       OMP_NUM_THREADS: ${WHISPER_THREADS:-4}
+      # Seconds without a transcription after which the service drops the
+      # model from memory. The next piece loads it again from the volume, which
+      # added about 2.5 s to that one piece on an i7-1280P. Unloaded, the
+      # container measured 1 GB resident instead of 2.2 GB. 0 keeps the model
+      # loaded for good. glibc keeps part of the freed memory, and
+      # MALLOC_TRIM_THRESHOLD_ would bring the idle figure down to 0.5 GB, but
+      # it made every warm piece about 1.5 s slower, so it is not set here.
+      MODEL_IDLE_TIMEOUT: ${WHISPER_IDLE_TIMEOUT:-300}
     # uvicorn started directly instead of through the image's own launcher, so
     # that its access log can be turned off. With the log on, `docker logs`
     # shows the request line of every transcription, prompt and all, which is

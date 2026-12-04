@@ -26,7 +26,8 @@ read/flag/archive/delete and compose that **sync back to your mail server** over
 a mail as a **Meerato task**, attachments and all · put a calendar invitation into
 **meercal** · optional **AI help** — write the search query
 from a description, ask anything about a whole conversation, have a reminder time suggested from
-what the thread says, explain an attachment (Claude, OpenAI, or any OpenAI-compatible endpoint
+what the thread says, explain an attachment, sort a folder by what needs you first (Claude,
+OpenAI, or any OpenAI-compatible endpoint
 including a local Ollama) · light + dark, following the system or pinned to either in Settings.
 
 <p align="center">
@@ -765,11 +766,11 @@ full recheck from the UI's agent-status panel, which re-walks every folder.
 
 ### The AI features
 
-Four of them, all optional and all off until you configure a model. Nothing is sent anywhere
+Five of them, all optional and all off until you configure a model. Nothing is sent anywhere
 until you press one of the buttons — there is no background summarising, no indexing through
 a provider, and no request at all on an install that has not set one up. With nothing
 configured, the robot beside the search box is the one that stays: pressing it opens a note
-saying what the four would do and what they need, including how to point meerail at an Ollama
+saying what the five would do and what they need, including how to point meerail at an Ollama
 running on your own machine. The rest appear once a model is saved.
 
 **A robot beside the search box** opens a small dialog: describe the mail you are after in
@@ -800,6 +801,24 @@ the bytes stay here. A screenshot or photo goes to the model *as a picture*, whi
 says before you press anything. The robot is only drawn where there is something to read: a
 zip or an unreadable binary gets none, rather than a button whose only honest answer is "there
 is nothing here".
+
+**AI sort**, in the order dropdown over a folder list, puts what needs you first on
+top. It sends a
+short sketch of each conversation on screen (up to 200) in one request. The sketch has the
+sender, the date and how long ago that was, the subject, whether you are in To or only in Cc,
+whether you have written to the sender before, whether the last word in the conversation is
+yours, and the first 500 characters of the newest message with the quoted history cut off.
+Mail that has been waiting longer counts for more, so between two that matter about as much the
+older one goes higher. Each row then carries a few words on why it is where it is. It runs only
+when you press it, never on new mail or on a timer, because every run costs tokens for the whole
+list. No mail is moved or flagged. The order is kept on the server, one per list, so a search,
+a folder switch, a reload or your phone show the same order again without asking the model.
+*Sort again* in the bar above the list asks again. Mail that arrives afterwards goes on top. It is
+not offered in Trash, the Outbox or search results.
+
+The same dropdown has four plain orders: *Newest first* (the default), *Oldest first*, *Unread
+first* and *By sender*. They are sorted by the server, so they hold across pages and not only for
+the rows loaded so far. The order you pick is remembered per list in the browser.
 
 Set it up in **Settings → AI**:
 

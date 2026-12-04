@@ -392,6 +392,15 @@ App.api = {
     return this.post("/api/ai/remind-suggest", { message_id: messageId, now, timezone });
   },
   aiAttachment(payload) { return this.post("/api/ai/attachment", payload); },
+  // The list rows on screen, top to bottom. The answer is an order to draw.
+  // The list rows on screen, newest first. The answer is an order to draw,
+  // and the server keeps it under listKey so it can be drawn again.
+  aiSort(messageIds, listKey) {
+    return this.post("/api/ai/sort", { message_ids: messageIds, list_key: listKey || "" });
+  },
+  aiSortSaved(listKey) {
+    return this.get(`/api/ai/sort?list_key=${encodeURIComponent(listKey)}`);
+  },
 
   taskConfig() { return this.get("/api/tasks/config"); },
   saveTaskConfig(url) { return this.request("PUT", "/api/tasks/config", { url }); },

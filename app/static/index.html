@@ -81,6 +81,11 @@
         <button class="icon-btn mobile-back" id="btn-back-folders"
                 title="Folders" aria-label="Back to folders"></button>
         <div class="pane-title" id="list-title">Inbox</div>
+        <!-- The order of the list, remembered per list. Filled in by
+             app.sort.js. The AI order is one of the options, and only there
+             with a model configured. Not drawn over a search or the Outbox. -->
+        <select class="pane-sort" id="list-sort" title="Order of this list"
+                aria-label="Order of this list" hidden></select>
         <!-- Only ever drawn in a Trash folder — see app.shell.js::paintPaneAction.
              Emptying a Trash used to live in the bulk bar alone, which meant
              ticking mail first and then pressing a button that said it was
@@ -129,6 +134,11 @@
       </div>
       <!-- Bulk action bar — shown by app.bulk.js while rows are ticked -->
       <div class="bulk-bar" id="bulk-bar" hidden></div>
+      <!-- Shown while Sort with AI is running and while the list is in its order -->
+      <div class="ai-sort-bar" id="ai-sort-bar" hidden>
+        <span class="ai-sort-status" id="ai-sort-status"></span>
+        <button class="bulk-link" id="ai-sort-again" type="button" hidden>Sort again</button>
+      </div>
       <div class="message-list" id="message-list"></div>
     </section>
 
@@ -740,7 +750,7 @@
         <button class="icon-btn" id="btn-close-ai-off" title="Close"></button>
       </div>
       <div class="modal-body">
-        <p class="help-lede">meerail can hand four jobs to a language model, once you
+        <p class="help-lede">meerail can hand five jobs to a language model, once you
           tell it which one to use. Nothing is sent anywhere until you press one of
           these buttons yourself, and none of them touches your mail on its own — each
           one answers with text you then decide what to do with.</p>
@@ -755,6 +765,9 @@
             total, when is it due.</li>
           <li><strong>Suggest a reminder time.</strong> One more row in the "remind me"
             menu, proposing when the thread actually needs you back.</li>
+          <li><strong>Sort a folder.</strong> Put what needs you first on top, with a
+            few words on each row saying why. Only when you pick it in the order menu
+            over the list, and the order is kept until you ask again.</li>
         </ul>
         <p class="muted small">To switch them on, open <strong>Settings → AI</strong> and
           save a provider, an API key and a model. The key is encrypted in the database
@@ -1110,6 +1123,7 @@
   <script src="/static/js/app.tasks.js"></script>
   <script src="/static/js/app.calendar.js"></script>
   <script src="/static/js/app.ai.js"></script>
+  <script src="/static/js/app.sort.js"></script>
   <script src="/static/js/app.status.js"></script>
   <script src="/static/js/app.update.js"></script>
   <script src="/static/js/app.stats.js"></script>

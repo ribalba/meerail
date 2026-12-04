@@ -8,6 +8,7 @@ App.shell = (function () {
   let stream = null;         // the open EventSource, so power save can close it
   let listRequest = 0;
   let listTotal = 0;         // conversations matching the selection, not just the page
+  let listSort = "newest";   // the server order the rows on screen were fetched in (app.sort.js)
 
   const PAGE = 100;          // conversations per fetch — see loadMore()
   const MAX_ROWS = 1000;     // the server's ceiling on ?limit, and so on ours
@@ -401,9 +402,17 @@ App.shell = (function () {
     }
     const request = ++listRequest;
     const selected = selection;
-    const want = keepPaged ? Math.min(MAX_ROWS, Math.max(PAGE, App.list.count())) : PAGE;
+    let want = keepPaged ? Math.min(MAX_ROWS, Math.max(PAGE, App.list.count())) : PAGE;
     try {
-      const data = await App.api.messages(Object.assign({ limit: want }, selected.params));
+      // The order picked in the dropdown over the list (app.sort.js). In the
+      // AI order this also hands App.list the kept order, and asks for at
+      // least as many rows as were sorted.
+      const plan = await App.sort.prepare(selected.params, selected, !keepPaged);
+      if (request !== listRequest || selection !== selected) return;
+      want = Math.min(MAX_ROWS, Math.max(want, plan.rows));
+      listSort = plan.sort;
+      const data = await App.api.messages(
+        Object.assign({ limit: want, sort: listSort }, selected.params));
       if (request !== listRequest || selection !== selected
           || (App.search && App.search.isActive())) return;
       listTotal = data.total || 0;
@@ -427,7 +436,7 @@ App.shell = (function () {
     const request = listRequest;
     const selected = selection;
     const data = await App.api.messages(
-      Object.assign({ limit: PAGE, offset: App.list.count() }, selected.params));
+      Object.assign({ limit: PAGE, offset: App.list.count(), sort: listSort }, selected.params));
     // A folder switch or a refresh landed while we were fetching — those rows
     // belong to a list that is no longer on screen.
     if (request !== listRequest || selection !== selected
@@ -535,11 +544,18 @@ App.shell = (function () {
   // from everywhere, so the folder underneath it is not what the eye is on and
   // the button goes: emptying a Trash while looking at search hits would be a
   // deletion aimed at something other than what is on screen.
+  //
+  // Sort with AI sits in the same place and follows the same rule about
+  // searches. It also needs a model, and it is left out of Trash and the
+  // Outbox, where "what needs you first" has no answer worth paying for.
   function paintPaneAction() {
     const btn = $("#btn-empty-trash");
     if (!btn) return;
     const searching = !!(App.search && App.search.isActive());
     btn.hidden = searching || currentRole() !== "trash";
+    // The order dropdown follows the same rule about searches, and the Outbox
+    // is a queue with an order of its own.
+    if (App.sort) App.sort.paint(!searching && !!selection && !selection.outbox);
   }
 
   // Called after an action changed what the list should show. loadList() bails
@@ -1101,6 +1117,7 @@ App.shell = (function () {
       // in the reader stay away until the answer says an address is saved.
       App.calendar.init();
       App.ai.init();
+      App.sort.init();
       App.status.init();
       App.undo.init();
       App.stats.init();

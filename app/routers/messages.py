@@ -193,8 +193,16 @@ def list_messages(
     # one and a 500 on the other. Neither is an answer to a request for -1 rows.
     limit: int = Query(60, ge=1, le=1000),
     offset: int = Query(0, ge=0),
+    # The order the list is drawn in, picked in the dropdown over the list. On
+    # the server rather than in the browser because the list is paged. Oldest
+    # first sorted in the browser would be the oldest of the hundred newest,
+    # and the mail that has waited longest would never be on screen at all.
+    # Sort with AI is not here. It reorders the rows the browser already has,
+    # on top of "newest".
+    sort: str = Query("newest", pattern="^(newest|oldest|unread|sender)$"),
 ):
-    """A date-descending list of *conversations* in a folder/scope.
+    """A date-descending list of *conversations* in a folder/scope (or another
+    order, see `sort`).
 
     One row per thread, not per message: a reply landing in the inbox should
     bump the conversation you already have, not stack a second entry beside it.
@@ -348,14 +356,47 @@ def list_messages(
         return r.thread_key if across else (r.account_id, r.thread_key)
 
     total = db.scalar(select(func.count()).select_from(reps))
-    rows = db.execute(
-        # The id breaks a tie on the date, so that paging cannot show one row
-        # twice and skip another: mail imported in a batch commonly shares a
-        # timestamp, and without a total order the pages need not agree on
-        # which of those rows came first.
-        select(reps).order_by(reps.c.date_sent.desc().nulls_last(), reps.c.id.desc())
-        .limit(limit).offset(offset)
-    ).all()
+    # The id breaks a tie on the date, so that paging cannot show one row
+    # twice and skip another: mail imported in a batch commonly shares a
+    # timestamp, and without a total order the pages need not agree on
+    # which of those rows came first. Every order below ends in the same pair
+    # for the same reason.
+    newest = (reps.c.date_sent.desc().nulls_last(), reps.c.id.desc())
+    listing = select(reps)
+    if sort == "oldest":
+        # Undated mail last here too. It has no age to sort by, and at the top
+        # of "oldest first" it would read as the mail that waited longest.
+        listing = listing.order_by(reps.c.date_sent.asc().nulls_last(), reps.c.id.asc())
+    elif sort == "sender":
+        # By the name the row shows, which is the display name where there is
+        # one and the address where there is not. Newest first within a sender.
+        shown = func.lower(func.coalesce(func.nullif(reps.c.from_name, ""), reps.c.from_addr))
+        listing = listing.order_by(shown.asc().nulls_last(), *newest)
+    elif sort == "unread":
+        # Unread as the row reads it, over the whole conversation in this list
+        # and not only the message that speaks for it. Rolled up here, before
+        # the page is cut, so the page boundary falls in the right place.
+        if by_message:
+            flag = select(copies.c.twin_key, copies.c.copy_no,
+                          func.bool_or(copies.c.seen.is_(False)).label("any_unread")
+                          ).group_by(copies.c.twin_key, copies.c.copy_no).subquery()
+            on = and_(flag.c.twin_key == reps.c.twin_key, flag.c.copy_no == reps.c.copy_no)
+        elif across:
+            flag = j.with_only_columns(
+                thread_key, func.bool_or(MessageLocation.seen.is_(False)).label("any_unread")
+            ).group_by(thread_key).subquery()
+            on = flag.c.thread_key == reps.c.thread_key
+        else:
+            flag = j.with_only_columns(
+                Message.account_id.label("acct"), thread_key,
+                func.bool_or(MessageLocation.seen.is_(False)).label("any_unread")
+            ).group_by(Message.account_id, thread_key).subquery()
+            on = and_(flag.c.acct == reps.c.account_id, flag.c.thread_key == reps.c.thread_key)
+        listing = (select(reps).select_from(reps.outerjoin(flag, on))
+                   .order_by(flag.c.any_unread.desc().nulls_last(), *newest))
+    else:
+        listing = listing.order_by(*newest)
+    rows = db.execute(listing.limit(limit).offset(offset)).all()
 
     # Unread/flagged roll up over the *folder-filtered* set: a conversation
     # reads as unread while any part of it here is, which is what the sidebar

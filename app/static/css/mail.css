@@ -278,6 +278,20 @@ body.resizing { cursor: col-resize; user-select: none; }
   background: var(--bg); color: var(--text); }
 .pane-action:hover { background: var(--bg-elev); }
 .pane-action.danger { color: var(--danger); border-color: var(--danger); }
+/* The order of the list. Quiet like the folder verb beside it, and pushed to
+   the right of the title. */
+.pane-sort { flex: 0 0 auto; margin-left: auto; font: inherit; font-size: .78rem;
+  padding: .15rem .3rem; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); }
+.pane-sort:disabled { opacity: .6; cursor: default; }
+.pane-sort + .pane-action { margin-left: .4rem; }
+/* Sort with AI saying what it did, and the way back to date order. */
+.ai-sort-bar { display: flex; align-items: center; gap: .6rem; flex: 0 0 auto; flex-wrap: wrap;
+  row-gap: .25rem; padding: .35rem .7rem; border-bottom: 1px solid var(--border);
+  background: var(--bg-elev); font-size: .8rem; color: var(--text-muted); }
+.ai-sort-bar[hidden] { display: none; }
+.ai-sort-status { flex: 1; min-width: 0; }
+.ai-sort-status.error { color: var(--danger); }
 .search-region { border-bottom: 1px solid var(--border); }
 .search-bar { display: flex; align-items: center; gap: .4rem; padding: .5rem .7rem; }
 .search-bar input { flex: 1; border: none; background: var(--bg-elev); color: var(--text);
@@ -376,6 +390,11 @@ body.resizing { cursor: col-resize; user-select: none; }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* Not the sender's words but ours, so it reads as an aside rather than a preview. */
 .msg-snippet.is-absent { color: var(--text-faint); font-style: italic; }
+/* Why Sort with AI put the row where it is. Ours, like the line above. */
+.msg-why { display: flex; align-items: center; gap: .3rem; margin-top: .15rem;
+  font-size: .76rem; font-style: italic; color: var(--text-faint); min-width: 0; }
+.msg-why svg { flex: 0 0 auto; }
+.msg-why span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg-meta { display: flex; align-items: center; gap: .35rem; margin-top: .2rem; }
 .thread-badge { font-size: .7rem; background: var(--bg-elev); border: 1px solid var(--border-strong);
   color: var(--text-muted); border-radius: 999px; padding: 0 .4rem; font-variant-numeric: tabular-nums;

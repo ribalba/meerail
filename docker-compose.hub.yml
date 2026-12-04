@@ -344,6 +344,10 @@ services:
       # The threads for one transcription. More than 4 did not make a piece
       # faster when measured, and cost up to twice the CPU.
       OMP_NUM_THREADS: ${WHISPER_THREADS:-4}
+      # Seconds without a transcription after which the model is dropped from
+      # memory (2.2 GB down to about 1 GB). The next piece loads it again,
+      # which costs that piece a few seconds. 0 keeps it loaded for good.
+      MODEL_IDLE_TIMEOUT: ${WHISPER_IDLE_TIMEOUT:-300}
     # uvicorn started directly instead of through the image's own launcher,
     # with its access log off. Otherwise `docker logs` would show the prompt,
     # the text you had written just before the cursor, for every piece.
