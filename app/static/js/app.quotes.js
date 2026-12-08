@@ -106,7 +106,11 @@ App.quotes = (function () {
   // Noise that differs between two renderings of the same words: a link's
   // address spelled out by one client and not another, an inline image named
   // by its content id, and the invisible characters that split a word in two.
-  const URLS = /\b(?:https?|ftp|mailto):[^\s<>"')\]]+/gi;
+  // Phone links count too. A signature's "+49 160 …" is a tel: link in the
+  // HTML, and a client that quotes the text part spells it out after the
+  // number as "( tel:+49%20160%20… )", whose digits read as words no message
+  // above has. One per quoted signature kept a forward's reply open.
+  const URLS = /\b(?:https?|ftp|mailto|tel|sms|callto):[^\s<>"')\]]+/gi;
   const CIDS = /\[cid:[^\]]*\]/gi;
   // Attachments. Apple Mail and others write the files of the message they
   // quote into the quote, as "<Screenshot 2026-05-08 at 08.00.32.png>", and in
@@ -488,8 +492,12 @@ App.quotes = (function () {
     // between several quotes, and the quote is what it answers. Except for a
     // signature (which some clients put under the quote) and words the thread
     // already has (a mailing list's footer, under every message it sends).
-    if (list.some((c) => placeOf(c.start, cand) > 0)) return { why: "text below", ...stats };
-    if (stats.after > 5 && !SIG.test(bare(after[0]))) {
+    // Under a "--" line it is all signature, a <blockquote> included: Gmail
+    // indents a signature by putting it in one, and that blockquote is not a
+    // second quote with answers between it and the first.
+    const signed = after.length > 0 && SIG.test(bare(after[0]));
+    if (!signed && list.some((c) => placeOf(c.start, cand) > 0)) return { why: "text below", ...stats };
+    if (stats.after > 5 && !signed) {
       const below = novelty(after, prints);
       if (below.run > MAX_RUN || below.novel > below.n * MAX_SHARE) return { why: "text below", ...stats };
     }
