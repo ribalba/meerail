@@ -10,7 +10,7 @@
 #
 # The stock entrypoint already puts /tika-extras/* on the classpath for exactly
 # this purpose, so dropping the jars in is the whole fix.
-FROM alpine:3.20 AS jars
+FROM alpine:3.25 AS jars
 RUN apk add --no-cache curl
 ARG JAI_VERSION=1.4.0
 WORKDIR /tika-extras
@@ -28,7 +28,7 @@ RUN base=https://repo1.maven.org/maven2/com/github/jai-imageio \
 # 3.3.1 to 4.0.0, which relaid the image out (see the classpath below) and broke
 # CI on a commit that touched nothing but JavaScript. A base image is a
 # dependency; this one is now written down like the rest of them.
-FROM apache/tika:4.0.0-full
+FROM apache/tika:4.3.0-1-full
 
 # Versioned and pushed alongside the other two images so that one `meerail.sh`
 # install pulls a set that was built and tested together — this image carries no
