@@ -290,11 +290,10 @@ def test_a_context_that_is_too_long_is_a_422(fresh):
     assert transcribe(wav(), context="ü" * MAX_CONTEXT_IN) == (409, {"detail": TURNED_OFF})
 
 
-def test_an_empty_language_is_refused_and_an_empty_context_is_none(fresh):
-    """FastAPI passes an empty form field through as "", which is not a
-    language. An empty context is simply no context."""
-    code, body = transcribe(wav(), language="")
-    assert code == 422 and "is not a language Whisper knows" in body["detail"]
+def test_an_empty_form_field_counts_as_not_sent(fresh):
+    """FastAPI drops an empty form field. So an empty language means the one in
+    the settings, and an empty context is simply no context."""
+    assert transcribe(wav(), language="") == (409, {"detail": TURNED_OFF})
     assert transcribe(wav(), context="") == (409, {"detail": TURNED_OFF})
 
 

@@ -10,15 +10,15 @@ pytest==8.3.4
 IMAPClient==3.1.0
 
 # core
-SQLAlchemy==2.0.51
-psycopg[binary]==3.3.4
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
 selectolax==0.4.11
-pydantic==2.13.4
-pydantic-settings==2.7.0
-httpx==0.28.1
+pydantic==2.14.4
+pydantic-settings==2.16.4
+httpx==0.29.0
 
 # server read-side (rendering tests)
-nh3==0.2.20
+nh3==0.3.8
 
 # core/journal.py — the sealed record format the journal tests drive directly.
 # A server dependency rather than an agent one (the agent never syncs a
@@ -28,14 +28,14 @@ cryptography==44.0.0
 # The proxy-header middleware, driven directly in tests/test_proxy_unit.py.
 # Plain uvicorn rather than the server's uvicorn[standard]: the test needs the
 # middleware, not a running server.
-uvicorn==0.34.0
+uvicorn==0.56.0
 
 # The journal server (journal/server.py), driven in-process through Starlette's
 # TestClient against a temp SQLite file — no container, no port. It is the piece
 # that runs on a rented machine, so its auth and its space isolation are worth
 # testing directly rather than through the app that talks to it.
-fastapi==0.116.1
-starlette==0.47.3
+fastapi==0.168.0
+starlette==1.10.0
 
 # agent-side preview rendering — the thumbnail tests drive ingest.thumb_pending
 # in-process, exactly as the agent does.
