@@ -1,0 +1,46 @@
+# Merges Dependabot's patch and minor updates on their own once the tests have
+# passed.
+#
+# This workflow only switches on GitHub's auto-merge for the pull request. The
+# waiting is done by the ruleset "main: tests must pass" (Settings -> Rules),
+# which names the required checks. Without that ruleset there is nothing to
+# wait for and a pull request would be merged before its tests have finished.
+#
+# A merge goes live, because Coolify deploys every push to main. It does not
+# start the workflows that run on a push to main, because GitHub starts none
+# for a push made with the workflow's own token. So images.yml publishes a merged
+# update to Docker Hub with the next push by a person, or when it is started by
+# hand under Actions.
+#
+# These stay open for a person.
+#   - Majors, because they are the ones to read.
+#   - Base images. The tests build the server and Tika images but not the
+#     agent's, and Dependabot counts Python 3.13 to 3.14 as a minor update.
+
+name: Dependabot auto-merge
+
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  automerge:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read what the pull request updates
+        id: meta
+        uses: dependabot/fetch-metadata@v3
+      - name: Switch on auto-merge
+        if: >-
+          contains(fromJSON('["pip", "npm_and_yarn"]'), steps.meta.outputs.package-ecosystem) &&
+          contains(fromJSON('["version-update:semver-patch", "version-update:semver-minor"]'), steps.meta.outputs.update-type)
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
