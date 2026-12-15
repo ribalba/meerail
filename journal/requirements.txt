@@ -4,7 +4,7 @@
 # import `core` either (see journal/server.py) — the only shared thing is the
 # wire format, and the server does not read the wire.
 fastapi==0.116.1
-starlette==0.47.3
+starlette==1.10.0
 uvicorn[standard]==0.34.0
 sqlalchemy==2.0.51
 pydantic==2.13.4

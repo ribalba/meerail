@@ -35,7 +35,7 @@ uvicorn==0.34.0
 # that runs on a rented machine, so its auth and its space isolation are worth
 # testing directly rather than through the app that talks to it.
 fastapi==0.116.1
-starlette==0.47.3
+starlette==1.10.0
 
 # agent-side preview rendering — the thumbnail tests drive ingest.thumb_pending
 # in-process, exactly as the agent does.

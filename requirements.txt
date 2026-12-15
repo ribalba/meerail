@@ -7,7 +7,7 @@ fastapi==0.116.1
 # fastapi 0.115.x capped starlette below 0.42 and could not reach it. Both had
 # to move together, and this pin is what keeps a resolver from quietly walking
 # back into the range that carries the bug.
-starlette==0.47.3
+starlette==1.10.0
 uvicorn[standard]==0.34.0
 sqlalchemy==2.0.51
 pydantic==2.13.4
