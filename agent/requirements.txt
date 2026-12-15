@@ -7,14 +7,14 @@
 IMAPClient==3.1.0
 
 # core: database access
-SQLAlchemy==2.0.51
-psycopg[binary]==3.3.4
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
 
 # core: parsing, config, Tika
 selectolax==0.4.11
-pydantic==2.13.4
-pydantic-settings==2.7.0
-httpx==0.28.1
+pydantic==2.14.4
+pydantic-settings==2.16.4
+httpx==0.29.0
 
 # core: attachment previews. PyMuPDF rasterises page 1 of a PDF with no system
 # dependencies, which matters because the agent runs on the host's Python and
