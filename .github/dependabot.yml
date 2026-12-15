@@ -1,0 +1,76 @@
+# Dependency updates, opened as pull requests (meercal's file, with meerail's
+# parts).
+#
+# This file turns on *version* updates. A weekly pass notices that a pin has
+# fallen behind and offers the bump. Security updates are a separate switch, in
+# Settings -> Code security, and they open a pull request the day an advisory
+# lands rather than waiting for Monday. Turn both on, because this file cannot.
+#
+# The requirements files pin exactly, and they overlap. `core` is shared, so
+# several packages are named in more than one of them and must stay in step.
+# That is why there is a single pip entry for "/". The pip updater also reads
+# the requirements files one directory down, so it bumps agent/, journal/ and
+# tests/ in the same pull request.
+#
+# Minor and patch updates are grouped into one pull request per ecosystem,
+# because twenty separate ones a week is how a project learns to ignore them.
+# Majors arrive alone, because they are the ones to read rather than merge.
+#
+# workflows/dependabot-automerge.yml merges the minor and patch updates of
+# Python and Electron once the tests have passed.
+#
+# No labels are set. Dependabot only adds labels that exist in the repository,
+# so it uses its own and creates them itself.
+
+version: 2
+
+updates:
+  # --- Python ---------------------------------------------------------------
+  - package-ecosystem: "pip"
+    directory: "/"                      # and agent/, journal/ and tests/
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "deps"
+    groups:
+      python-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # --- Electron shell -------------------------------------------------------
+  - package-ecosystem: "npm"
+    directory: "/electron"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps"
+    groups:
+      electron-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # --- Base images ----------------------------------------------------------
+  # The FROM lines. postgres:18 in the compose files is left alone on purpose.
+  # Its minor releases arrive with every pull of the floating tag, and a major
+  # needs a pg_upgrade of the volume, not a merged pull request.
+  - package-ecosystem: "docker"
+    directories:
+      - "/"
+      - "/agent"
+      - "/journal"
+      - "/tika"
+      - "/website"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps"
+    groups:
+      base-images-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
