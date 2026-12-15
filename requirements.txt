@@ -28,4 +28,4 @@ httpx==0.29.0               # calls to Apache Tika
 # app/pdfpages.py). The same library and the same pin as the agent's
 # thumbnailer, so one PDF is drawn by one renderer whichever side asks. It
 # brings its own MuPDF and needs nothing from apt. AGPL-3.0, same as meerail.
-PyMuPDF==1.28.0
+PyMuPDF==2.2
