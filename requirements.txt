@@ -20,7 +20,7 @@ psycopg[binary]==3.3.10     # psycopg3: has wheels for current Pythons (agent ru
 nh3==0.3.8                  # HTML sanitization for safe rendering
 selectolax==0.4.11          # fast HTML -> text for the search corpus
 sse-starlette==2.1.3        # server-sent events (live updates + sync progress)
-cryptography==44.0.0        # Fernet, if server-side credential storage is enabled
+cryptography==51.0.1        # Fernet, if server-side credential storage is enabled
 python-dateutil==2.9.0.post0
 httpx==0.29.0               # calls to Apache Tika
 

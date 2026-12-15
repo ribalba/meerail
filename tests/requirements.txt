@@ -23,7 +23,7 @@ nh3==0.3.8
 # core/journal.py — the sealed record format the journal tests drive directly.
 # A server dependency rather than an agent one (the agent never syncs a
 # journal), so the test venv needs it explicitly.
-cryptography==44.0.0
+cryptography==51.0.1
 
 # The proxy-header middleware, driven directly in tests/test_proxy_unit.py.
 # Plain uvicorn rather than the server's uvicorn[standard]: the test needs the
