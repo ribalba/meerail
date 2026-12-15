@@ -5,8 +5,23 @@
 # namespace to see any of them. See docker-compose.agent.yml.
 FROM python:3.13-slim
 
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+WORKDIR /app
+
+# Dependencies first for better layer caching. The agent has its own pins —
+# they overlap with the server's but are not the same set (IMAPClient, PyMuPDF).
+COPY agent/requirements.txt ./agent/requirements.txt
+# The cache mount keeps downloaded packages between builds and out of the image.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r agent/requirements.txt
+
 # See the server Dockerfile: label only, never ENV, so the copied VERSION file
 # stays the single runtime source of the number.
+#
+# Below the dependency steps, because a new version number invalidates every
+# RUN that follows its ARG.
 ARG MEERAIL_VERSION=dev
 LABEL org.opencontainers.image.title="meerail-agent" \
       org.opencontainers.image.description="meerail agent — IMAP/SMTP, parsing and ingest; owns the write path" \
@@ -14,17 +29,6 @@ LABEL org.opencontainers.image.title="meerail-agent" \
       org.opencontainers.image.source="https://github.com/ribalba/meerail" \
       org.opencontainers.image.url="https://meerail.eu" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later"
-
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1
-
-WORKDIR /app
-
-# Dependencies first for better layer caching. The agent has its own pins —
-# they overlap with the server's but are not the same set (IMAPClient, PyMuPDF).
-COPY agent/requirements.txt ./agent/requirements.txt
-RUN pip install --no-cache-dir -r agent/requirements.txt
 
 # `core` is shared with the server: models, parsing, threading, ingest, previews.
 COPY core ./core
