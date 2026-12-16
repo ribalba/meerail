@@ -39,5 +39,5 @@ starlette==1.10.0
 
 # agent-side preview rendering — the thumbnail tests drive ingest.thumb_pending
 # in-process, exactly as the agent does.
-PyMuPDF==1.28.0
+PyMuPDF==1.28.2
 Pillow==13.0.0
