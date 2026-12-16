@@ -151,11 +151,11 @@ services:
       start_period: 10s
 
   tika:
-    # apache/tika:4.0.0-full plus the JPEG2000 ImageIO jars — see tika/Dockerfile
+    # apache/tika:4.3.0-1-full plus the JPEG2000 ImageIO jars — see tika/Dockerfile
     # for why the stock image cannot ship them, and why the version is pinned.
     # `-full` bundles Tesseract, which is what OCRs scanned PDFs and image
     # attachments, and is a multi-GB pull. Swap the build for
-    # `image: apache/tika:4.0.0` to skip OCR and shrink it.
+    # `image: apache/tika:4.3.0-1` to skip OCR and shrink it.
     image: meerail-tika
     build: ./tika
     # The host to bind, and nothing else. This used to carry `-noFork` to keep

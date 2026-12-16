@@ -3,7 +3,7 @@
 # Only useful with `network_mode: host`, i.e. on Linux: the agent reaches Proton
 # Bridge, Postgres and Tika over loopback, so it needs the host's network
 # namespace to see any of them. See docker-compose.agent.yml.
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1

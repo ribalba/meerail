@@ -25,7 +25,7 @@ from email.policy import default as default_policy
 from email.utils import getaddresses, parsedate_to_datetime
 from html import escape as html_escape
 
-from selectolax.parser import HTMLParser
+from selectolax.lexbor import LexborHTMLParser
 
 _MSGID_RE = re.compile(r"<[^>]+>")
 # Leading reply/forward prefixes in many languages, for subject-based threading.
@@ -192,7 +192,7 @@ def html_to_text(html: str, links: bool = False, quotes: bool = False) -> str:
     if not html:
         return ""
     try:
-        tree = HTMLParser(html)
+        tree = LexborHTMLParser(html)
         parts: list[str] = []
         _flatten(tree.body or tree.root, parts, links, quotes)
     except Exception:
