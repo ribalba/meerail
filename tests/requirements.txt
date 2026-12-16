@@ -12,7 +12,7 @@ IMAPClient==4.3.0
 # core
 SQLAlchemy==2.1.10
 psycopg[binary]==3.3.10
-selectolax==0.4.11
+selectolax==1.0.2
 pydantic==2.14.4
 pydantic-settings==2.16.4
 httpx==0.29.0

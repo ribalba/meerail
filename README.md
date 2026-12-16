@@ -77,14 +77,14 @@ that shaped the architecture.
 | | |
 | --- | --- |
 | **Docker** | Engine 24+ with the Compose v2 plugin (`docker compose`, not `docker-compose`). Docker Desktop on macOS/Windows. The only hard requirement for the [`meerail.sh`](#install-the-quick-way) install. |
-| **Python** | 3.11 or newer on the host — only for the agent, and only when running it outside Docker (the clone-and-build path). 3.11 is the floor (`tomllib`); 3.13/3.14 are tested. |
+| **Python** | 3.11 or newer on the host — only for the agent, and only when running it outside Docker (the clone-and-build path). 3.11 is the floor (`tomllib`); 3.14/3.15 are tested. |
 | **Node** | 20+, only if you want the Electron desktop app rather than the browser. |
 | **RAM** | ~6 GB free for the stack as shipped. Postgres is capped at 10 GB and Tika at 3 GB in `docker-compose.yml`, tuned for a ~32 GB host — lower `shared_buffers` and the `deploy.resources.limits` if your machine is smaller. |
 | **Disk** | Sized to your mailbox. Raw MIME plus attachment bytes plus the trigram index runs to tens of GB for a large account — [the content window](#the-content-window) and `agent.store_raw_mime` are the two knobs that bound it. |
 | **Mail access** | Proton Mail Bridge running and unlocked, **or** any IMAP+SMTP account. Gmail needs 2-Step Verification, an App Password and IMAP enabled — your normal password will not work. |
 
 Tika's `-full` image bundles Tesseract and is a multi-GB pull; it is what OCRs
-scanned PDFs and image attachments. Switch to `apache/tika:4.0.0` in
+scanned PDFs and image attachments. Switch to `apache/tika:4.3.0-1` in
 [`docker-compose.yml`](docker-compose.yml) if you want a much smaller image and can live
 without OCR — text extraction still works, images just come back empty.
 

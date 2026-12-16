@@ -85,7 +85,7 @@ services:
     # Tesseract, which is what OCRs scanned PDFs and image attachments; it is a
     # much larger image than plain `apache/tika`. Drop back to `:latest` to skip
     # OCR — extraction still works, images just come back empty.
-    # apache/tika:4.0.0-full plus the JPEG2000 ImageIO jars — see tika/Dockerfile
+    # apache/tika:4.3.0-1-full plus the JPEG2000 ImageIO jars — see tika/Dockerfile
     # for why the stock image cannot ship them, and why the version is pinned.
     image: meerail-tika
     build: ./tika

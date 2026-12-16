@@ -18,10 +18,9 @@ psycopg[binary]==3.3.10     # psycopg3: has wheels for current Pythons (agent ru
 
 # Mail-specific
 nh3==0.3.8                  # HTML sanitization for safe rendering
-selectolax==0.4.11          # fast HTML -> text for the search corpus
+selectolax==1.0.2           # fast HTML -> text for the search corpus
 sse-starlette==3.7.2        # server-sent events (live updates + sync progress)
 cryptography==51.0.1        # Fernet, if server-side credential storage is enabled
-python-dateutil==2.9.0.post0
 httpx==0.29.0               # calls to Apache Tika
 
 # PDF attachments page by page, for the phone's attachment viewer (see

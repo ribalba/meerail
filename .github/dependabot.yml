@@ -34,6 +34,12 @@ updates:
     open-pull-requests-limit: 10
     commit-message:
       prefix: "deps"
+    # PyMuPDF 2 depends on onnxruntime and more, which adds about 220 MB to the
+    # server and agent images, and meerail only draws PDF pages with it.
+    # onnxruntime also had no Python 3.15 wheel in December 2026.
+    ignore:
+      - dependency-name: "pymupdf"
+        update-types: ["version-update:semver-major"]
     groups:
       python-minor-patch:
         patterns: ["*"]

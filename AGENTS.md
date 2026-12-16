@@ -517,7 +517,7 @@ Never print, copy or commit these (all are gitignored):
   motivated them. Match that density and do not strip existing comments. When
   you change behaviour, update the comment that describes it.
 - **Python and libraries.** Python 3.11 or newer (`tomllib`); the images use
-  3.13, and the host venv may be 3.14 (hence `imaplib_compat`). Libraries:
+  3.15, and the host venv may be older (`imaplib_compat` is for 3.14 and newer). Libraries:
   SQLAlchemy 2.0 typed ORM, psycopg3 (`postgresql+psycopg://`), pydantic v2,
   FastAPI.
 - **No formatter or linter is configured.** Follow the surrounding code.

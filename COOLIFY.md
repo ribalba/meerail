@@ -30,7 +30,7 @@ make on shared or untrusted infrastructure.
 | **SSH to the host** | Non-negotiable: logging Bridge into Proton is interactive and Coolify has no way to drive it. |
 
 Tika's `-full` image bundles Tesseract for OCR and is a multi-GB pull. If the
-host is disk-tight, edit the `tika` service to `image: apache/tika:4.0.0` and drop
+host is disk-tight, edit the `tika` service to `image: apache/tika:4.3.0-1` and drop
 the `build:` line — text extraction still works, images just come back empty. Note
 that the stock image also drops the settings meerail builds in (tika/README.md):
 notably the parse budget and the size of Tika's forked-parser pool, which it
@@ -267,7 +267,7 @@ plaintext on the host) and does not block anything.
 
 The limits in the compose file assume ~8 GB. On 4 GB, in this order:
 
-1. `tika` → `image: apache/tika:4.0.0`, drop `build:`, limit `1g`. Loses OCR of
+1. `tika` → `image: apache/tika:4.3.0-1`, drop `build:`, limit `1g`. Loses OCR of
    scanned PDFs and images; ordinary text extraction is unaffected. It also
    loses the config the built image carries, and on a many-core host Tika then
    starts a forked parser per pair of cores and sizes each one as a share of
