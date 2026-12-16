@@ -20,5 +20,5 @@ httpx==0.29.0
 # dependencies, which matters because the agent runs on the host's Python and
 # cannot apt-get poppler the way the server image could. It is AGPL-3.0, same as
 # meerail — swap for pypdfium2 if this project is ever relicensed.
-PyMuPDF==1.28.0
+PyMuPDF==1.28.2
 Pillow==13.0.0             # 11.3 is the first release with cp314 wheels
