@@ -67,7 +67,10 @@ def _staged_path(staging_id: str) -> Path:
 class SendRequest(BaseModel):
     account_id: int
     from_address: str | None = None      # a "send as" address owned by the account
-    to: list[EmailStr]
+    # Any one of the three may be the only one filled in. A mail to a group whose
+    # members should not see each other is Bcc alone, so send() asks for a
+    # recipient somewhere and not for one in To.
+    to: list[EmailStr] = []
     cc: list[EmailStr] = []
     bcc: list[EmailStr] = []
     subject: str = ""
@@ -414,7 +417,11 @@ def _build_mime(req: SendRequest, from_addr: str, from_header: str | None = None
     # The header may carry a display name; `from_addr` never does — it is the
     # envelope sender and the Message-ID domain below.
     m["From"] = from_header or from_addr
-    m["To"] = ", ".join(req.to)
+    # No To at all rather than an empty one: RFC 5322 lets the header be absent,
+    # but a To that is there has to name somebody. Bcc is never written as a
+    # header. Those addresses travel only in the envelope (`rcpt` below).
+    if req.to:
+        m["To"] = ", ".join(req.to)
     if req.cc:
         m["Cc"] = ", ".join(req.cc)
     m["Subject"] = req.subject
@@ -485,7 +492,7 @@ def send(req: SendRequest, db: DBSession = Depends(get_db)):
     account = db.get(Account, req.account_id)
     if account is None:
         raise HTTPException(status_code=404, detail="Account not found")
-    if not req.to:
+    if not (req.to or req.cc or req.bcc):
         raise HTTPException(status_code=400, detail="At least one recipient is required")
 
     from_addr = _resolve_from(account, req.from_address)

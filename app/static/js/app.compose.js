@@ -1665,7 +1665,12 @@ App.compose = (function () {
       status.textContent = `Not an email address: ${bad.join(", ")}`;
       return false;
     }
-    if (!to.ok.length) { status.textContent = "Add at least one recipient."; return false; }
+    // In any of the three fields: a mail to people who should not see each other
+    // is Bcc alone, and has nobody to put in To.
+    if (!to.ok.length && !cc.ok.length && !bcc.ok.length) {
+      status.textContent = "Add at least one recipient.";
+      return false;
+    }
     status.textContent = "Sending…";
     let sentWord = "Sent ✓";
     busy(true);

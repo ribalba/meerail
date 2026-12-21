@@ -31,6 +31,36 @@ def test_send_creates_outbound_and_send_action(account):
     assert dbfixture.outbound_mime(sends[0]["payload"]["outbound_id"])
 
 
+@pytest.mark.parametrize("field", ["cc", "bcc"])
+def test_send_without_a_to_address(account, field):
+    """A mail to a group is often Bcc alone. It used to be refused for want of a
+    To address. It has to go out to everyone named, with no empty To header, and
+    without the Bcc addresses showing up anywhere in the message."""
+    email, aid = account["email"], account["id"]
+    people = ["one@example.com", "two@example.com"]
+    code, r = api("POST", "/api/compose/send", {
+        "account_id": aid, "to": [], field: people,
+        "subject": "Feedback please", "body_text": "hello all"})
+    assert code == 200, r
+
+    send, mime = _raw_mime_of_last_send(email)
+    assert send["payload"]["rcpt_to"] == people
+    msg = message_from_string(mime, policy=policy.default)
+    assert msg["To"] is None
+    if field == "cc":
+        assert msg["Cc"] == ", ".join(people)
+    else:
+        assert msg["Cc"] is None and msg["Bcc"] is None
+        assert not any(p in mime for p in people)
+
+
+def test_send_needs_a_recipient_somewhere(account):
+    code, r = api("POST", "/api/compose/send", {
+        "account_id": account["id"], "to": [], "subject": "nobody", "body_text": "x"})
+    assert code == 400 and "recipient" in r["detail"]
+    assert not dbfixture.pending_actions(account["email"], "send")
+
+
 def test_send_with_attachment_bakes_it_into_the_mime(account):
     email, aid = account["email"], account["id"]
     code, up = upload_attachment(build_pdf("ATTACHSEND report"), "report.pdf", "application/pdf")
