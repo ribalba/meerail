@@ -517,6 +517,9 @@ const ICON_PATHS = {
   code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
   info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="11"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
   minimize: '<line x1="5" y1="18" x2="19" y2="18"/>',
+  // A round bomb with a lit fuse, on a draft that is about to be discarded. The
+  // body is filled because an outline that small reads as a ring.
+  bomb: '<circle cx="10" cy="14.5" r="7" fill="currentColor"/><path d="M15 9.5l1.7-1.7c1-1 .8-2.6 2-3.4"/><line x1="21.6" y1="2" x2="21.6" y2="2.01"/><line x1="22" y1="6.4" x2="22" y2="6.41"/>',
   activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
   task: '<polyline points="9 11 12 14 21 5"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h10"/>',
   warning: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',

@@ -603,8 +603,9 @@ App.compose = (function () {
   function close() {
     showDropHint(false);
     clearTimeout(suggestTimer);      // nothing to suggest to a discarded draft
-    // The × is the one way a draft is thrown away, so its saved copies go with
-    // it. After a send there is nothing left to drop: send() already let go.
+    // For good, saved copies included. The × only gets here when there is
+    // nothing to bring back (see discardWindow). After a send there is nothing
+    // left to drop: send() already let go.
     dropDraft(draftKey, draftId);
     forgetOnScreen();
     discardStaged();
@@ -622,7 +623,8 @@ App.compose = (function () {
   // the whole draft out of the window into a chip on the bar at the bottom,
   // which frees the window for the next message. Every field, attachment and
   // reply header travels with it, so bringing it back is the same draft and
-  // not an approximation of it. Nothing but a × throws a draft away.
+  // not an approximation of it. Nothing but a × throws a draft away, and even
+  // that takes a minute (see "The fuse" below).
   //
   // Because a draft can be parked rather than lost, opening a second message
   // over a first never has to ask permission — see makeRoom().
@@ -712,16 +714,24 @@ App.compose = (function () {
     if (parked || hasDraft()) minimize(); else close();
   }
 
-  function minimize() {
+  function minimize() { park(false); }
+
+  // `lit` is the × rather than the −: the same trip to the bar, with a fuse on
+  // the end of it.
+  function park(lit) {
     if ($("#compose-modal").hidden) return;
     showDropHint(false);
     clearTimeout(suggestTimer);        // the lookups resume when it comes back
     const s = snapshot();
     // Anything on the bar is a draft, however it got there: a reply parked
     // unread to make room for another one is kept across a reload like any
-    // draft that was typed into.
-    s.touched = true;
+    // draft that was typed into. Except one on its way out: a reply that was
+    // opened, read and closed is not saved anywhere just to be deleted again.
+    if (!lit) s.touched = true;
     minimized.push(s);
+    // Set or cleared, never left as it was. The fuses are shared between tabs,
+    // and what was last done with a draft is what counts.
+    if (lit) light(s.key); else defuse(s.key);
     // The parked snapshot owns the files now: bumping the generation both stops
     // the next draft's discardStaged() from deleting them and tells an upload
     // still in flight which draft it is landing in.
@@ -746,6 +756,7 @@ App.compose = (function () {
   // restoring never costs another draft.
   function restore(draft) {
     if (!draft) return false;
+    defuse(draft.key);                 // first, so that nothing below can lose it
     makeRoom();
     minimized = minimized.filter((d) => d !== draft);
     apply(draft);
@@ -756,9 +767,16 @@ App.compose = (function () {
   // Walks the parked drafts one press at a time: the open one goes to the back
   // of the queue and the one that has waited longest comes up, so holding the
   // key visits every draft in turn and lands back where it started.
+  //
+  // Drafts with a fuse burning are left out of the walk, because bringing one
+  // up saves it, and walking past must not. With nothing else on the bar the
+  // key does bring back the one thrown away last: that is the × regretted with
+  // the hands still on the keyboard.
   function cycle() {
     if (!minimized.length) return false;
-    return restore(minimized[0]);
+    const fuses = readFuses();
+    return restore(minimized.find((d) => !fuses[d.key])
+      || minimized.reduce((a, b) => (fuses[b.key].at >= fuses[a.key].at ? b : a)));
   }
 
   function discard(draft) {
@@ -772,23 +790,121 @@ App.compose = (function () {
 
   function renderBar() {
     const bar = $("#compose-min-bar");
+    const fuses = readFuses();
     bar.hidden = !minimized.length;
     bar.innerHTML = minimized.map((d, i) => {
       const n = d.staged.length;
-      return `<div class="compose-min">
+      const lit = !!fuses[d.key];
+      return `<div class="compose-min${lit ? " lit" : ""}" data-i="${i}">
+        ${lit ? `<span class="cm-fuse"></span><span class="cm-bomb">${App.icon("bomb", 17)}</span>` : ""}
         <button class="compose-min-label" data-act="restore" data-i="${i}"
-                title="Restore (Alt+C walks the minimized drafts)">
+                title="${lit ? "Bring it back. It is discarded when the bar runs out"
+                             : "Restore (Alt+C walks the minimized drafts)"}">
           ${App.esc(d.label)}${n ? ` <span class="cm-count">${App.icon("paperclip", 11)}${n}</span>` : ""}
         </button>
         <button class="icon-btn" data-act="discard" data-i="${i}"
-                title="Discard">${App.icon("close", 16)}</button>
+                title="${lit ? "Discard now" : "Discard (you have a minute to bring it back)"}">${App.icon("close", 16)}</button>
       </div>`;
     }).join("");
+    // The bar is redrawn whenever anything on it changes, and a fresh element
+    // starts its animation over. Starting it in the past puts each fuse back to
+    // where the clock says it is.
+    bar.querySelectorAll(".compose-min.lit").forEach((el) => {
+      const left = fuses[minimized[Number(el.dataset.i)].key].at - Date.now();
+      const fuse = el.querySelector(".cm-fuse");
+      fuse.style.animationDuration = `${FUSE_MS}ms`;
+      fuse.style.animationDelay = `${Math.min(left, FUSE_MS) - FUSE_MS}ms`;
+    });
     bar.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
       const draft = minimized[Number(b.dataset.i)];
       if (!draft) return;
-      if (b.dataset.act === "restore") restore(draft); else discard(draft);
+      if (b.dataset.act === "restore") return restore(draft);
+      const fuse = readFuses()[draft.key];
+      if (fuse) {
+        // "Discard now" sits where the plain × just was, so the second half of
+        // a double click lands on it. That must not skip the minute.
+        if (fuse.at - Date.now() < FUSE_MS - DOUBLE_CLICK_MS) discard(draft);
+        return;
+      }
+      light(draft.key);
+      renderBar();
     }));
+    clearTimeout(fuseTimer);
+    const due = minimized.map((d) => fuses[d.key]).filter(Boolean).map((f) => f.at);
+    if (due.length) fuseTimer = setTimeout(burnt, Math.max(0, Math.min(...due) - Date.now()));
+  }
+
+  // --- The fuse ------------------------------------------------------------
+  // The × sits next to the minimize button and used to delete the draft on the
+  // spot, so a slip of the mouse cost the whole message. Now it parks the draft
+  // like − does, with a bomb on its chip and a bar that burns down for a
+  // minute. Clicking the chip brings the message back, its own × discards it at
+  // once, and left alone it is discarded when the bar runs out.
+  //
+  // The deadline is a time on the clock kept in localStorage, not a timer in
+  // this page. A reload picks the countdown up where it was, and a draft whose
+  // page was closed in the meantime is discarded the next time one opens here
+  // instead of coming back for good. The other tabs of this browser show the
+  // same fuse, and since every one of them looks here again before it deletes
+  // anything, bringing the draft back in one tab saves it in all of them.
+  //
+  // Other browsers only see an ordinary draft until it goes. Their clocks may
+  // be wrong, and a fuse read by a clock two minutes ahead is no fuse at all.
+
+  const FUSE_MS = 60 * 1000;
+  const DOUBLE_CLICK_MS = 600;
+  const FUSE_KEY = "meerail.compose.fuses";    // draft key -> {at, tab}
+  let fuseTimer = null;
+
+  function readFuses() {
+    try {
+      const v = JSON.parse(localStorage.getItem(FUSE_KEY) || "{}");
+      return v && typeof v === "object" ? v : {};
+    } catch (_) { return {}; }
+  }
+
+  // A fuse that cannot be written is a draft that stays on the bar, which is
+  // the right way round for this to fail.
+  function writeFuses(fuses) {
+    try {
+      if (Object.keys(fuses).length) localStorage.setItem(FUSE_KEY, JSON.stringify(fuses));
+      else localStorage.removeItem(FUSE_KEY);
+    } catch (_) { /* private mode, or over quota */ }
+  }
+
+  function light(key) {
+    writeFuses({ ...readFuses(), [key]: { at: Date.now() + FUSE_MS, tab: TAB } });
+  }
+
+  function defuse(key) {
+    const fuses = readFuses();
+    if (!(key in fuses)) return;
+    delete fuses[key];
+    writeFuses(fuses);
+  }
+
+  // Whatever has run out goes. Redrawing sets the timer for the next one, and
+  // sets this one again if it went off a moment early.
+  function burnt() {
+    const fuses = readFuses();
+    for (const d of minimized.slice()) {
+      if (fuses[d.key] && fuses[d.key].at <= Date.now()) discard(d);
+    }
+    renderBar();
+  }
+
+  // The × of the window itself.
+  function discardWindow() {
+    if ($("#compose-modal").hidden) return;
+    // Nothing written, so nothing to bring back. Or sent already, and only
+    // still up because the archiving after it failed: a chip that could be
+    // brought back is a mail that could be sent twice.
+    if (gone.has(draftKey) || !(parked || hasDraft())) return close();
+    // On its way out as this was pressed. That is a parked draft and not a
+    // discarded one: the send takes the chip away itself, and if it fails the
+    // message is still there.
+    if (sendingKey && draftKey === sendingKey) return minimize();
+    park(true);
   }
 
   function hasDraft() {
@@ -906,7 +1022,13 @@ App.compose = (function () {
       return;
     }
     const held = minimized.find((d) => d.key === key);
-    if (held) Object.assign(held, fields);
+    if (!held) return;
+    const fuses = readFuses();
+    if ("key" in fields && fuses[key]) {       // the fuse goes by the key too
+      const { [key]: fuse, ...rest } = fuses;
+      writeFuses({ ...rest, [fields.key]: fuse });
+    }
+    Object.assign(held, fields);
   }
 
   // What the server keeps. Recipients go as the tokens typed, unchecked: a
@@ -1153,7 +1275,11 @@ App.compose = (function () {
     if (!key) return;
     gone.add(key);
     if (key === draftKey) clearTimeout(saveTimer);
-    if (id) App.api.deleteDraft(id).catch(() => {});
+    // Its fuse is only put away once the row is gone. A laptop that wakes up to
+    // a burnt fuse has no network yet, and a draft whose delete never arrived
+    // is still due the next time a page opens, instead of being a draft again.
+    if (id) App.api.deleteDraft(id).then(() => defuse(key)).catch(() => {});
+    else defuse(key);
     persistLocal();
   }
 
@@ -1192,7 +1318,12 @@ App.compose = (function () {
     for (const s of found) {
       if (!liveDrafts().some((x) => x.key === s.key)) minimized.push(s);
     }
-    renderBar();
+    burnt();                             // what ran out while no page was open; draws the bar
+    // Fuses of drafts that are nowhere any more, such as an unwritten reply
+    // whose tab was closed inside the minute.
+    for (const [key, fuse] of Object.entries(rows ? readFuses() : {})) {
+      if (fuse.at <= now && !found.some((s) => s.key === key)) defuse(key);
+    }
     // The draft that was on screen when this tab went away comes back up, so
     // a reload in the middle of a sentence lands back in that sentence.
     let open = null;
@@ -1258,7 +1389,13 @@ App.compose = (function () {
       if (d.revision <= s.draftRev) continue;
       if (s.key === draftKey || signature(s) !== s.savedSig) continue;
       const at = minimized.findIndex((x) => x.key === s.key);
-      if (at >= 0) minimized[at] = fromServer(d);
+      if (at < 0) continue;
+      minimized[at] = fromServer(d);
+      // Discarded here and written in somewhere else since, so somebody wants
+      // it after all. Only where the fuse was lit: to the other tabs of this
+      // browser, the save made by that very × looks just the same.
+      const fuse = readFuses()[s.key];
+      if (fuse && fuse.tab === TAB) defuse(s.key);
     }
     // Only rows known before the fetch: one created while it was out is not
     // missing, just newer than the answer.
@@ -1709,11 +1846,18 @@ App.compose = (function () {
       gone.add(key);
       sendingKey = null;
       forgetLocal(key);
-      if (key === draftKey) draftId = null;
       // The server baked these files into the queued MIME and removed them.
       // They are no longer part of a draft, even if a follow-up action fails.
-      staged = [];
-      renderAttachments();
+      if (key === draftKey) {
+        draftId = null;
+        staged = [];
+        renderAttachments();
+      } else {
+        // Parked while it was going out. The chip is a sent mail now, and
+        // bringing it back would offer to send it again.
+        minimized = minimized.filter((d) => d.key !== key);
+        renderBar();
+      }
       // The message is queued, not gone: the agent still has to relay it. The
       // sidebar's outbox count is the honest version of the "Sent ✓" below, so
       // read it back now rather than at the next poll.
@@ -1723,8 +1867,14 @@ App.compose = (function () {
       status.textContent = e.message || "Send failed";
       busy(false);
       sendingKey = null;
-      // Still a draft, and one somebody tried to send: it is kept.
+      // Still a draft, and one somebody tried to send: it is kept. One that was
+      // parked meanwhile says why when it is opened, rather than "Sending…".
       if (key === draftKey) edited();
+      else {
+        const held = minimized.find((d) => d.key === key);
+        if (held) held.status = e.message || "Send failed";
+        saveDraft(key);
+      }
       return false;
     }
     status.textContent = sentWord;
@@ -1812,7 +1962,7 @@ App.compose = (function () {
     $("#compose-close").innerHTML = App.icon("close", 18);
     $("#compose-minimize").innerHTML = App.icon("minimize", 18);
     $("#compose-attach").innerHTML = App.icon("paperclip", 18);
-    $("#compose-close").addEventListener("click", close);
+    $("#compose-close").addEventListener("click", discardWindow);
     $("#compose-minimize").addEventListener("click", minimize);
     $("#compose-send").addEventListener("click", sendNow);
     $("#compose-send-archive").addEventListener("click", sendAndArchive);
@@ -1892,6 +2042,13 @@ App.compose = (function () {
       if (!e.target.matches("input, [contenteditable]")) return;
       if (e.key === "Enter" || ((e.ctrlKey || e.metaKey) && /^[zyxv]$/i.test(e.key))) edited();
     });
+    // Lit or put out in another tab of this browser.
+    window.addEventListener("storage", (e) => {
+      if (e.key === FUSE_KEY) renderBar();
+    });
+    // Power save freezes every animation but not the clock, so the fuses are
+    // drawn again at their real length on the way back.
+    App.power.whenResumed(renderBar);
     // The page going away is the last chance to keep what the server has not
     // got yet, and localStorage is written synchronously, so this one lands.
     window.addEventListener("pagehide", () => {

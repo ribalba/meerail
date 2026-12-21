@@ -1097,6 +1097,13 @@ server that has been down since Friday.
   and asks you to press it again in a moment rather than guessing. Emptying the Trash is
   listed too, greyed, because mail deleted from the server is not something any record here
   can bring back.
+- **A discarded draft burns for a minute first.** The × on the composer does not delete the
+  message on the spot. It goes to the bottom of the window like a minimized one, with a bomb
+  on it and a bar that runs down for a minute. Click it (or press `Alt+C`) and you are back in
+  the draft. The × beside it discards it at once, and otherwise it is discarded when the bar
+  runs out. The minute carries on through a reload, and a draft whose time ran out while
+  meerail was closed goes the next time you open it in that browser. A composer with nothing
+  in it simply closes.
 - **A mail can be put off until later.** *Remind me* (the bell in the reader toolbar, or `b`)
   files the whole conversation into Archive now and puts it back in the inbox, unread, when
   you said — *later today*, *this evening*, *tomorrow*, *this weekend*, *next week* (Monday

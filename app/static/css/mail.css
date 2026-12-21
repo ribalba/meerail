@@ -1100,6 +1100,20 @@ mark.hit.hit-on { background: #ff8a3d; box-shadow: 0 0 0 2px #ff8a3d; }
   display: inline-flex; align-items: center; gap: .1rem;
   margin-left: .25rem; color: var(--text-muted); font-size: .78rem; font-weight: 500;
 }
+/* A discarded draft in its last minute: a bomb, and a fuse along the top edge
+   that burns down to nothing. app.compose.js sets the duration and starts the
+   animation part way in, so a redraw does not start the minute over. A lighter
+   red than --danger, which is for things that went wrong. */
+.compose-min.lit { --fuse: #ff5c5c; position: relative; overflow: hidden; border-color: var(--fuse); }
+.cm-bomb { display: flex; flex: 0 0 auto; padding-left: .4rem; color: var(--fuse); }
+.cm-fuse {
+  position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  background: var(--fuse); transform-origin: left; animation: cm-burn 60s linear forwards;
+}
+@keyframes cm-burn { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+/* The bar is the only thing that says how long is left, so it stays. It just
+   moves every five seconds instead of all the time. */
+@media (prefers-reduced-motion: reduce) { .cm-fuse { animation-timing-function: steps(12); } }
 /* Once dragged the window is placed by pixel coords instead of backdrop centering. */
 .modal.compose.dragging-placed { position: absolute; margin: 0; }
 .compose-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .5rem; }
