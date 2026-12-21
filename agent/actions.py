@@ -582,10 +582,18 @@ def _still_to_move(db, c, action: PendingAction, folder: str, info: dict) -> boo
     raises an ordinary error and the move is tried again on a later pass, which
     is also what a SEARCH that fails outright does. That is the opposite of
     _still_present below, where the unclear answer is the safe one to act on.
+
+    A folder SELECT says is empty is not asked about the UID. Proton Bridge
+    answers that question with "SEARCH failed: no such message" rather than an
+    empty set (see imap.Bridge.new_uids), which read as a search that had failed
+    and not as "it is not here". A mail archived out of Spam after another client
+    had already filed it, with nothing left in Spam, was retried every quarter of
+    an hour that way and would have been until the next spam arrived. SEARCH ALL
+    is answered properly on an empty folder, so everything below still holds.
     """
     p = action.payload or {}
     uid = p.get("uid")
-    if c.search(["UID", uid]):
+    if info.get(b"EXISTS") != 0 and c.search(["UID", uid]):
         return True
     listed = c.search(["ALL"])
     exists = int(info.get(b"EXISTS") or 0)

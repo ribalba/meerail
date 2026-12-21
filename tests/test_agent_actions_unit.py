@@ -461,6 +461,8 @@ class Client:
             if self.all_uids is not None:
                 return list(self.all_uids)
             return [7] if self.in_source else []
+        if self.exists == 0:                           # Bridge, on an empty folder
+            raise IMAPClient.Error("SEARCH failed: no such message")
         if not self.in_source:
             return []
         return [criteria[1]] if self.source_keeps_uid or not self.copied else []
@@ -843,6 +845,32 @@ def test_a_move_whose_earlier_attempt_landed_is_done_not_dropped():
 
     assert not [c for c in calls if c[0] in ("copy", "move")]
     assert ("peek", "Trash") in calls
+
+
+@pytest.mark.parametrize("in_target, ends_as", [([MSGID], "done"), ([], "stale")])
+def test_a_move_out_of_a_folder_that_is_now_empty_is_settled(monkeypatch, in_target, ends_as):
+    """Proton Bridge fails a SEARCH for a UID in an empty folder instead of
+    finding nothing. Another client had filed the only message in Spam before
+    the move out of it came round, and the move was then retried for hours over
+    a message that was already where it was going. An empty folder is an answer:
+    the move is done if the target has the message, and dropped if it has not."""
+    action = Action("move", {"uid": 7, "from_folder": "Spam", "to_folder": "Archive",
+                             "uidvalidity": EPOCH})
+    action.message_pk = 55
+    db = DB([action])
+    db.scalar = lambda _stmt: 3                    # the Archive folder's id
+    monkeypatch.setattr(agent_actions.store, "drop_pending_placement", lambda *_a: None)
+    monkeypatch.setattr(agent_actions, "_identity", lambda _db, _a: (MSGID, MOVED_HASH))
+    client = Client(capabilities=("MOVE", "UIDPLUS"), in_source=False, in_target=in_target,
+                    exists=0, uidnext=8)
+    bridge = type("B", (), {"acc": Account(), "ops": lambda _self: client})()
+
+    _applied, failed, _sent = agent_actions.drain_actions(db, bridge, AccountRow())
+
+    assert failed == 0
+    assert action.status == ends_as
+    assert not [c for c in client.calls if c[0] in ("copy", "move")]
+
 
 def test_a_move_that_could_not_ask_whether_its_message_is_there_is_retried():
     """Only a definite "not there" drops a move. A SEARCH that failed says
