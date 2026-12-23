@@ -578,6 +578,13 @@ App.quotes = (function () {
     return f.button;
   }
 
+  // The button of the fold in `root`, or null. For the reader, which has to lay
+  // one of its own over it in Safari (see coverFold in app.reader.js).
+  function buttonOf(root) {
+    const f = root && folds.get(root);
+    return f ? f.button : null;
+  }
+
   // The fold `el` is hidden in, if it is hidden in one.
   function foldOf(el) {
     const doc = el.ownerDocument;
@@ -630,5 +637,5 @@ App.quotes = (function () {
     // A finger needs more to aim at than a pointer does.
     + `@media (pointer:coarse){.mr-q-toggle{height:22px;padding:0 14px;border-radius:11px;line-height:20px}}`;
 
-  return { print, fold, inspect, hidden, reveal, toggle, withHistory, FRAME_CSS };
+  return { print, fold, inspect, hidden, reveal, toggle, buttonOf, withHistory, FRAME_CSS };
 })();

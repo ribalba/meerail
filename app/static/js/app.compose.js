@@ -1984,8 +1984,20 @@ App.compose = (function () {
           ev.preventDefault();
           showForwardLock();
         });
-        if (App.keys) doc.addEventListener("keydown", App.keys.handle);
+        if (App.keys) {
+          doc.addEventListener("keydown", App.keys.handle);
+          // Safari calls none of these, so there the box around the preview
+          // takes the keyboard instead (see "Mail frames in Safari" in
+          // app.keys.js). The box and not the page, because data-owns-keys on
+          // it is what keeps a Backspace from reaching the open conversation.
+          App.keys.watchFrame(e.target, () => { $("#compose-forward").focus(); });
+        }
       } catch (_) { /* not ours to reach into: nothing to hand back */ }
+    });
+    // Only for the box itself. A key on the notice or on a button in the box
+    // is meant for that.
+    $("#compose-forward").addEventListener("keydown", (e) => {
+      if (e.target === e.currentTarget) onForwardKey(e);
     });
     $("#compose-forward-keep").addEventListener("click", hideForwardLock);
     $("#compose-forward-lock-plain").addEventListener("click", forwardAsText);

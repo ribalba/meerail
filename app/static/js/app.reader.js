@@ -291,6 +291,57 @@ App.reader = (function () {
     // A transform is drawn small but laid out full size, so without this the
     // message trails a gap the height of everything the scale took off.
     frame.style.marginBottom = scale < 1 ? -h * (1 - scale) + "px" : "";
+    placeCover(frame);
+  }
+
+  // The ••• of a folded history, for Safari. It sits in the frame's document,
+  // and WebKit runs no listener there (see "Mail frames in Safari" in
+  // app.keys.js), so a click on it did nothing. The page lays a clear button of
+  // its own exactly over it, which hears a mouse, a finger and the keyboard
+  // alike. The one in the frame goes on being what you see.
+  const covers = new WeakMap();   // frame -> puts its cover back in place
+
+  function coverFold(frame, doc) {
+    const button = App.quotes.buttonOf(doc.body);
+    if (!button || App.keys.hears(doc)) return;
+    // One control, so one stop for Tab and one for a screen reader.
+    button.tabIndex = -1;
+    button.setAttribute("aria-hidden", "true");
+    const cover = document.createElement("button");
+    cover.type = "button";
+    cover.className = "fold-cover";
+    cover.addEventListener("click", () => App.quotes.toggle(doc.body));
+    // The button means itself by these two, as it does in app.quotes.js. The
+    // browser turns them into the click, once the reader has not taken them.
+    cover.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+    });
+    const place = () => {
+      // Gone with a redraw, which takes the cover along.
+      if (!frame.isConnected || !button.isConnected) return;
+      const scale = Number(frame.dataset.scale) || 1;
+      const r = button.getBoundingClientRect();
+      cover.style.left = frame.offsetLeft + r.left * scale + "px";
+      cover.style.top = frame.offsetTop + r.top * scale + "px";
+      cover.style.width = r.width * scale + "px";
+      cover.style.height = r.height * scale + "px";
+      cover.title = button.title;
+      for (const name of ["aria-label", "aria-expanded"]) {
+        const value = button.getAttribute(name);
+        if (value !== null) cover.setAttribute(name, value);
+      }
+    };
+    covers.set(frame, place);
+    frame.parentNode.classList.add("has-fold-cover");
+    frame.after(cover);
+    // The pane's divider and the window reflow the mail without a new fit.
+    if (window.ResizeObserver) new ResizeObserver(place).observe(frame);
+    place();
+  }
+
+  function placeCover(frame) {
+    const place = covers.get(frame);
+    if (place) place();
   }
 
   // Re-measures a frame that has already been fitted once. Only the height:
@@ -302,6 +353,7 @@ App.reader = (function () {
     const h = doc.documentElement.scrollHeight + 4;
     frame.style.height = h + "px";
     frame.style.marginBottom = scale < 1 ? -h * (1 - scale) + "px" : "";
+    placeCover(frame);
   }
 
   // Measures a frame again from the start, width and all. Unfolding a quoted
@@ -351,7 +403,16 @@ App.reader = (function () {
         // Once you click inside a message body the iframe owns the keyboard and
         // shortcuts would silently stop working. Forward them back out — this
         // reaches across only because the sandbox allows same-origin.
-        if (App.keys) doc.addEventListener("keydown", App.keys.handle);
+        // Safari never calls any of the listeners below, which is what
+        // watchFrame() is for (see "Mail frames in Safari" in app.keys.js).
+        if (App.keys) {
+          doc.addEventListener("keydown", App.keys.handle);
+          App.keys.watchFrame(frame, () => {
+            pressIn(frame);
+            onSelectionChange();
+            return stillPicked();
+          });
+        }
         // Ctrl+A's selection reaches into every body (see selectAll), so a copy
         // taken in here, and a click that starts a selection of its own, are its
         // business too. A press in here takes the keyboard to the reader.
@@ -361,7 +422,8 @@ App.reader = (function () {
         // Same reach, for the reason mail needs it most: the link text in an
         // HTML body is the sender's to write, and the address behind it is not
         // visible anywhere else in the frame.
-        if (App.linkpeek) App.linkpeek.watch(doc);
+        if (App.linkpeek) App.linkpeek.watch(doc, frame);
+        if (fold && App.keys) coverFold(frame, doc);
       } catch (_) { frame.style.height = "400px"; }
       // Only a draw that asked to land (see rerender) has a pin to compare.
       // Without the first test, null matched null, and every redraw that keeps
@@ -894,7 +956,10 @@ App.reader = (function () {
   // element is its place in this page, and so in a message.
   function onPress(e) {
     const doc = e.target.ownerDocument;
-    const el = doc === document ? e.target : doc.defaultView && doc.defaultView.frameElement;
+    pressIn(doc === document ? e.target : doc.defaultView && doc.defaultView.frameElement);
+  }
+
+  function pressIn(el) {
     const wrap = el && el.closest && el.closest(".thread-msg");
     pressedMid = wrap ? wrap.dataset.mid : null;
     if (currentThread && App.keys) App.keys.focus("reader");

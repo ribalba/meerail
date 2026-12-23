@@ -477,6 +477,76 @@ App.keys = (function () {
     if (item.run(e) !== false) e.preventDefault();
   }
 
+  // --- Mail frames in Safari ---
+  //
+  // A click inside a message body gives the frame the keyboard. The reader and
+  // the composer listen on the frame's document and pass the keys back here,
+  // which works in Chrome and Firefox. WebKit runs no listener at all on a
+  // document whose sandbox forbids scripts, not even one this page put there,
+  // so in Safari the first click into an HTML mail killed every shortcut
+  // (issue #42). allow-scripts would cure it and is not on offer, because it is
+  // the wall between the sender's HTML and the app.
+  //
+  // What the page does still hear is its own window losing the focus to the
+  // frame. So for a frame that cannot be listened to, the focus is taken
+  // straight back. A selection being dragged in the frame survives that.
+  const deaf = new WeakMap();   // frame -> what to do about a press in it
+  let lastDeaf = null;          // the one pressed last, for the copy below
+
+  // Asked of the document rather than of the browser's name, so a WebKit that
+  // starts delivering these events goes back to the ordinary way by itself.
+  function hears(doc) {
+    let heard = false;
+    const on = () => { heard = true; };
+    doc.addEventListener("meerail-probe", on);
+    doc.dispatchEvent(new Event("meerail-probe"));
+    doc.removeEventListener("meerail-probe", on);
+    return heard;
+  }
+
+  // Called when a mail frame has loaded. `land` runs after a press in it, and
+  // answers true to keep whatever is selected in the page itself. Left alone
+  // where touch is the pointer: there are no shortcuts to lose there, and
+  // taking the focus could take down the selection a long press just made.
+  function watchFrame(frame, land) {
+    if (window.matchMedia && !window.matchMedia("(hover: hover)").matches) return;
+    if (!hears(frame.contentDocument)) deaf.set(frame, land);
+  }
+
+  function onWindowBlur() {
+    // A tick later, once the browser has finished moving the focus.
+    setTimeout(() => {
+      const frame = document.activeElement;
+      const land = frame && deaf.get(frame);
+      const doc = land && frame.contentDocument;
+      if (!doc) return;
+      // Tabbed onto a link in the mail rather than clicked. That focus is
+      // wanted, and taking it away would make the link unreachable by keyboard.
+      if (doc.activeElement && doc.activeElement !== doc.body) return;
+      lastDeaf = frame;
+      window.focus();
+      // The browser copies from the document with the focus, which is now the
+      // page. An older selection there would win over the one being made.
+      if (!land()) document.getSelection().removeAllRanges();
+    }, 0);
+  }
+
+  // The other half of taking the focus back: Cmd+C now asks the page, where
+  // nothing is selected, so the selection in the frame is handed over here.
+  function onCopy(e) {
+    if (e.defaultPrevented || !e.clipboardData || !lastDeaf) return;
+    if (isTyping(e.target) || isTyping(document.activeElement)) return;
+    if (String(document.getSelection())) return;
+    const doc = lastDeaf.contentDocument;      // null once it has been redrawn
+    const sel = doc && doc.getSelection();
+    if (!sel || !sel.rangeCount || !String(sel)) return;
+    const box = doc.createElement("div");
+    box.appendChild(sel.getRangeAt(0).cloneContents());
+    e.clipboardData.setData("text/plain", String(sel));
+    e.clipboardData.setData("text/html", box.innerHTML);
+    e.preventDefault();
+  }
+
   // --- Cheat-sheet box in the sidebar ---
   function collapsed() { return localStorage.getItem(STORE_KEY) === "1"; }
 
@@ -519,9 +589,12 @@ App.keys = (function () {
     // thread to hand it to.
     setPane("folders");
     document.addEventListener("keydown", handle);
+    window.addEventListener("blur", onWindowBlur);
+    // After the reader's own copy listener, which answers for a Ctrl+A.
+    document.addEventListener("copy", onCopy);
   }
 
   // `focus` is for the mouse: a click that lands in a pane takes the keyboard
   // with it, so the two never end up pointing at different things.
-  return { init, handle, focus: setPane, pane: () => pane };
+  return { init, handle, hears, watchFrame, focus: setPane, pane: () => pane };
 })();

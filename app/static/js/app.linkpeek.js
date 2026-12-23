@@ -132,13 +132,54 @@ App.linkpeek = (function () {
      as it loads — a srcdoc document of its own, reachable only because the
      sandbox allows same-origin (see mountFrame() in app.reader.js). Frames are
      rebuilt on every redraw and their listeners go with them. */
-  function watch(doc) {
+  function watch(doc, frame) {
     if (!hoverable || !doc) return;
+    if (frame && App.keys && !App.keys.hears(doc)) return watchDeaf(doc, frame);
     doc.addEventListener("mouseover", onOver);
     doc.addEventListener("mouseout", onOut);
   }
 
+  /* Safari runs no listener on a frame's document (see "Mail frames in Safari"
+     in app.keys.js), so nothing there reports the pointer moving from word to
+     link. The page is told when the pointer enters and leaves the frame, and
+     CSS :hover still works inside it. So while the pointer is over a mail, and
+     only then, the frame is asked ten times a second what is under it. */
+  const EVERY = 100;
+  let over = null;      // { doc, frame } the pointer is in
+  let timer = null;
+  let shown = null;     // what the last look found, so a scroll's hide() holds
+
+  function look() {
+    // A redraw threw the frame away from under the pointer.
+    if (!over || !over.frame.isConnected || over.frame.contentDocument !== over.doc) return leave();
+    const href = linkAt(over.doc.querySelector("a[href]:hover"));
+    if (href === shown) return;
+    shown = href;
+    if (href) show(href); else hide();
+  }
+
+  function start() {
+    clearInterval(timer);
+    timer = over ? setInterval(look, EVERY) : null;
+  }
+
+  function leave() {
+    over = null;
+    shown = null;
+    start();
+    hide();
+  }
+
+  function watchDeaf(doc, frame) {
+    frame.addEventListener("mouseenter", () => { over = { doc, frame }; shown = null; start(); });
+    frame.addEventListener("mouseleave", leave);
+  }
+
   if (hoverable) {
+    if (App.power) {
+      App.power.whenSuspended(() => { clearInterval(timer); timer = null; });
+      App.power.whenResumed(start);
+    }
     watch(document);
     // The pane scrolls out from under a parked pointer, and what was under it a
     // moment ago is not what the chip is still describing. Down it goes; a

@@ -813,6 +813,14 @@ mark.hit.hit-on { background: #ff8a3d; box-shadow: 0 0 0 2px #ff8a3d; }
    over in grey, the way it does an image. The mail inside shows a selection of
    its own, so all the wash adds is a white page turned grey. */
 .msg-body-frame::selection { background: transparent; }
+/* Safari only. The page's own button over the ••• inside a frame, which cannot
+   hear a click there (coverFold in app.reader.js). Clear, because the one below
+   it is what you see. Clipped to the body, so nothing a mail does to its layout
+   can carry the cover out over the app. */
+.has-fold-cover { position: relative; overflow: hidden; }
+.fold-cover { position: absolute; margin: 0; padding: 0; border: none; border-radius: 7px;
+  background: transparent; cursor: pointer; }
+.fold-cover:hover { background: rgba(0,0,0,.08); }
 .msg-body-text { padding: .9rem 1.1rem 1.1rem; white-space: pre-wrap; word-wrap: break-word;
   font-size: .9rem; line-height: 1.5; }
 
@@ -1249,6 +1257,7 @@ mark.hit.hit-on { background: #ff8a3d; box-shadow: 0 0 0 2px #ff8a3d; }
   border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
 }
 .compose-forward[hidden] { display: none; }
+.compose-forward:focus { outline: none; }  /* focused by script, not a control */
 /* The notice for a key pressed in the preview that would have edited the
    original. Inside the forward box rather than one of the page's modals: those
    sit under the composer (z-index 100 against its 200), and this belongs to the
