@@ -294,14 +294,20 @@ App.reader = (function () {
     placeCover(frame);
   }
 
-  // The ••• of a folded history, for Safari. It sits in the frame's document,
-  // and WebKit runs no listener there (see "Mail frames in Safari" in
-  // app.keys.js), so a click on it did nothing. The page lays a clear button of
-  // its own exactly over it, which hears a mouse, a finger and the keyboard
-  // alike. The one in the frame goes on being what you see.
+  // The ••• of a folded history, for Safari on a touch screen. It sits in the
+  // frame's document, and WebKit runs no listener there (see "Mail frames in
+  // Safari" in app.keys.js), so a tap on it did nothing. With a mouse there is
+  // no need for this: every press in such a frame already comes back to the
+  // page through watchFrame(), and the callback in mountFrame() toggles the
+  // fold when the ••• is under the pointer. Touch gets no watchFrame(), so here
+  // the page lays a clear button of its own exactly over the ••• instead, which
+  // hears a finger (and VoiceOver). The one in the frame goes on being what you
+  // see.
   const covers = new WeakMap();   // frame -> puts its cover back in place
 
   function coverFold(frame, doc) {
+    // The inverse of watchFrame()'s test, so exactly one of the two applies.
+    if (window.matchMedia && window.matchMedia("(hover: hover)").matches) return;
     const button = App.quotes.buttonOf(doc.body);
     if (!button || App.keys.hears(doc)) return;
     // One control, so one stop for Tab and one for a screen reader.
@@ -408,6 +414,12 @@ App.reader = (function () {
         if (App.keys) {
           doc.addEventListener("keydown", App.keys.handle);
           App.keys.watchFrame(frame, () => {
+            // The ••• cannot hear its own click in Safari, but CSS :hover still
+            // works in the frame, and this runs on every press in it (the focus
+            // is taken back each time). So a press with the pointer on the
+            // ••• is a press on the ••• — on the way down rather than up, since
+            // that is when the focus moves.
+            if (doc.querySelector(".mr-q-toggle:hover")) App.quotes.toggle(doc.body);
             pressIn(frame);
             onSelectionChange();
             return stillPicked();
@@ -422,7 +434,7 @@ App.reader = (function () {
         // Same reach, for the reason mail needs it most: the link text in an
         // HTML body is the sender's to write, and the address behind it is not
         // visible anywhere else in the frame.
-        if (App.linkpeek) App.linkpeek.watch(doc, frame);
+        if (App.linkpeek) App.linkpeek.watch(doc);
         if (fold && App.keys) coverFold(frame, doc);
       } catch (_) { frame.style.height = "400px"; }
       // Only a draw that asked to land (see rerender) has a pin to compare.
