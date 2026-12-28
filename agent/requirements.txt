@@ -8,7 +8,7 @@ IMAPClient==4.3.0
 
 # core: database access
 SQLAlchemy==2.1.10
-psycopg[binary]==3.3.10
+psycopg[binary]==3.3.11
 
 # core: parsing, config, Tika
 selectolax==1.0.2

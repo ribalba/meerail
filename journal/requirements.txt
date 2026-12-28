@@ -3,8 +3,8 @@
 # has none of those dependencies and should keep having none of them. It does not
 # import `core` either (see journal/server.py) — the only shared thing is the
 # wire format, and the server does not read the wire.
-fastapi==0.168.3
-starlette==1.11.0
+fastapi==0.168.5
+starlette==1.11.2
 uvicorn[standard]==0.58.0
 sqlalchemy==2.1.10
 pydantic==2.14.4
@@ -12,4 +12,4 @@ pydantic==2.14.4
 # Only needed if JOURNAL_DATABASE_URL points at Postgres. SQLite (the default)
 # needs nothing: one file, one volume, which is the right size for a log that a
 # household of three machines appends to a few times a day.
-psycopg[binary]==3.3.10
+psycopg[binary]==3.3.11
